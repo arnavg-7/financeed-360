@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useParams, useNavigate, useLocation, Navigate, Link } from "react-router-dom";
-import { Puzzle, BookOpen, FileText, Clock, AlertTriangle, Info, IndianRupee, ChevronDown, CheckCircle2, Users, User, ArrowRight } from "lucide-react";
+import { Puzzle, BookOpen, FileText, Clock, AlertTriangle, Info, DollarSign, ChevronDown, CheckCircle2, Users, User, ArrowRight } from "lucide-react";
 import Shell from "../components/Shell";
 import PageHeader from "../components/PageHeader";
 import EnrollmentModal from "../components/EnrollmentModal";
@@ -199,10 +199,10 @@ export default function CourseDetailPage() {
 
               {hasCertificateFee && (
                 <p className="mt-3 flex items-center gap-1.5 text-sm font-medium text-rose-500">
-                  <IndianRupee size={14} />
+                  <DollarSign size={14} />
                   Get an official certificate after completing the course for a fee of{" "}
                   <span className="font-semibold">
-                    ₹{course.certificateFee!.toLocaleString("en-IN")}
+                    ${course.certificateFee!.toLocaleString("en-US")}
                   </span>
                 </p>
               )}

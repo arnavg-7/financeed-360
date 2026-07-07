@@ -23,7 +23,7 @@ export default function AdminCoursesPage() {
   const [category, setCategory] = useState(categories[1] ?? "Financial Planning");
   const [description, setDescription] = useState("");
   const [isFree, setIsFree] = useState(false);
-  const [price, setPrice] = useState("₹1,999 /-");
+  const [price, setPrice] = useState("$25");
   const [credits, setCredits] = useState(2);
 
   const courseList = Object.values(courses);
@@ -61,7 +61,7 @@ export default function AdminCoursesPage() {
     setTitle("");
     setDescription("");
     setIsFree(false);
-    setPrice("₹1,999 /-");
+    setPrice("$25");
     setCredits(2);
   }
 
@@ -173,7 +173,7 @@ export default function AdminCoursesPage() {
                 <input
                   value={price}
                   onChange={(e) => setPrice(e.target.value)}
-                  placeholder="₹1,999 /-"
+                  placeholder="$25"
                   className="flex-1 rounded-xl border border-slate-200 px-4 py-2.5 text-sm text-slate-700 outline-none focus:border-slate-400"
                 />
               )}

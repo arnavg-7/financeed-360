@@ -23,7 +23,7 @@ export default function EnrollmentDisclaimerModal({
 
         <p className="mt-4 text-sm text-slate-600">
           Want an official certificate after completing the course? A fee of{" "}
-          <span className="font-semibold text-slate-900">₹{certificateFee.toLocaleString("en-IN")}/-</span>{" "}
+          <span className="font-semibold text-slate-900">${certificateFee.toLocaleString("en-US")}</span>{" "}
           applies for the certificate.
         </p>
 

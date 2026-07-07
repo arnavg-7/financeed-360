@@ -1,5 +1,5 @@
 import { Link } from "react-router-dom";
-import Logo from "./Logo";
+import RoleToggle from "./RoleToggle";
 
 export interface Crumb {
   label: string;
@@ -42,8 +42,8 @@ export default function PageHeader({ title, breadcrumbs, welcome }: PageHeaderPr
           </>
         )}
       </div>
-      <div className="flex w-72 items-center justify-center rounded-2xl bg-white px-8 py-6">
-        <Logo />
+      <div className="flex w-80 items-center justify-center rounded-2xl bg-white px-6 py-6">
+        <RoleToggle className="w-full" />
       </div>
     </div>
   );

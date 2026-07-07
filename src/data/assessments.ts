@@ -80,7 +80,7 @@ export const standaloneAssessments: StandaloneAssessment[] = [
     title: "Risk Management & Insurance Certification",
     category: "Risk Management",
     duration: "1 hour",
-    price: 699,
+    price: 9,
     image:
       "https://images.unsplash.com/photo-1450101499163-c8848c66ca85?auto=format&fit=crop&w=1000&q=60",
     questions: [
@@ -136,7 +136,7 @@ export const standaloneAssessments: StandaloneAssessment[] = [
     title: "Advanced Equity Research Certification",
     category: "Capital Markets",
     duration: "1 hour 10 minutes",
-    price: 699,
+    price: 9,
     image:
       "https://images.unsplash.com/photo-1611974789855-9c2a0a7236a3?auto=format&fit=crop&w=1000&q=60",
     questions: [

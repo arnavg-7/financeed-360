@@ -20,6 +20,7 @@ import {
 import { useRole, type Role } from "../context/RoleContext";
 import { trainer } from "../data/trainer";
 import { admin } from "../data/admin";
+import Logo from "./Logo";
 
 interface NavItem {
   id: string;
@@ -77,7 +78,7 @@ const ringByRole: Record<Role, string> = {
 };
 
 export default function Sidebar() {
-  const { role, setRole } = useRole();
+  const { role } = useRole();
 
   const navItems = navByRole[role];
   const profile =
@@ -89,7 +90,11 @@ export default function Sidebar() {
 
   return (
     <aside className="flex w-64 shrink-0 flex-col rounded-2xl bg-white px-4 py-6">
-      <div className="flex flex-col items-center gap-3 pb-4">
+      <div className="flex justify-center border-b border-slate-100 pb-5">
+        <Logo />
+      </div>
+
+      <div className="flex flex-col items-center gap-3 pb-4 pt-5">
         <img
           src={profile.avatar}
           alt={profile.name}
@@ -101,9 +106,7 @@ export default function Sidebar() {
         </div>
       </div>
 
-      <RoleToggle role={role} setRole={setRole} />
-
-      <nav className="mt-4 flex flex-1 flex-col gap-1 overflow-y-auto">
+      <nav className="mt-2 flex flex-1 flex-col gap-1 overflow-y-auto">
         {navItems.map((item) => {
           const Icon = item.icon;
           return (
@@ -131,32 +134,5 @@ export default function Sidebar() {
         Logout
       </button>
     </aside>
-  );
-}
-
-function RoleToggle({ role, setRole }: { role: Role; setRole: (r: Role) => void }) {
-  const options: { value: Role; label: string; to: string }[] = [
-    { value: "learner", label: "Learner", to: "/" },
-    { value: "trainer", label: "Trainer", to: "/trainer" },
-    { value: "admin", label: "Admin", to: "/admin" },
-  ];
-  return (
-    <div className="flex rounded-xl bg-slate-100 p-1">
-      {options.map((option) => {
-        const active = role === option.value;
-        return (
-          <NavLink
-            key={option.value}
-            to={option.to}
-            onClick={() => setRole(option.value)}
-            className={`flex-1 rounded-lg px-2 py-1.5 text-center text-xs font-medium transition-colors ${
-              active ? "bg-white text-slate-900 shadow-sm" : "text-slate-500 hover:text-slate-700"
-            }`}
-          >
-            {option.label}
-          </NavLink>
-        );
-      })}
-    </div>
   );
 }

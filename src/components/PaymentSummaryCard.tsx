@@ -42,19 +42,19 @@ export default function PaymentSummaryCard({ course, onCancel, onProceed }: Paym
           <div className="mt-4 flex flex-col gap-3 text-sm">
             <div className="flex items-center justify-between text-slate-600">
               <span>Course Fee</span>
-              <span className="font-medium text-slate-900">₹{courseFee.toLocaleString("en-IN")}</span>
+              <span className="font-medium text-slate-900">${courseFee.toLocaleString("en-US")}</span>
             </div>
             <div className="flex items-center justify-between text-rose-500">
               <span>{DISCOUNT_LABEL}</span>
-              <span className="font-medium">-₹{discount.toLocaleString("en-IN")}</span>
+              <span className="font-medium">-${discount.toLocaleString("en-US")}</span>
             </div>
             <div className="flex items-center justify-between border-b border-slate-200 pb-3 text-slate-600">
-              <span>GST</span>
-              <span className="font-medium text-slate-900">₹{gst.toLocaleString("en-IN")}</span>
+              <span>Tax</span>
+              <span className="font-medium text-slate-900">${gst.toLocaleString("en-US")}</span>
             </div>
             <div className="flex items-center justify-between text-base font-semibold text-slate-900">
               <span>Total</span>
-              <span>₹{total.toLocaleString("en-IN")}</span>
+              <span>${total.toLocaleString("en-US")}</span>
             </div>
           </div>
 

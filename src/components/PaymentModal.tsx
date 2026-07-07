@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { X, IndianRupee } from "lucide-react";
+import { X, DollarSign } from "lucide-react";
 import PaymentMethodModal from "./PaymentMethodModal";
 
 interface PaymentModalProps {
@@ -30,8 +30,8 @@ export default function PaymentModal({ fee, onClose, onPaid }: PaymentModalProps
         </p>
 
         <div className="mt-4 flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-700">
-          <IndianRupee size={16} />
-          Certificate Fee: <span className="font-semibold text-rose-500">₹{fee.toLocaleString("en-IN")}/-</span>
+          <DollarSign size={16} />
+          Certificate Fee: <span className="font-semibold text-rose-500">${fee.toLocaleString("en-US")}</span>
         </div>
 
         <p className="mt-3 text-sm italic text-slate-500">

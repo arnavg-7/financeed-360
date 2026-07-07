@@ -101,7 +101,7 @@ export default function AssessmentsPage() {
                       <p className="mt-1 text-sm text-slate-400">{assessment.category}</p>
                       <div className="mt-4 flex items-center justify-between border-t border-slate-100 pt-4">
                         <span className="text-sm font-semibold text-slate-900">
-                          {assessment.price === null ? "Free" : `₹ ${assessment.price}/-`}
+                          {assessment.price === null ? "Free" : `$${assessment.price}`}
                         </span>
                         <button
                           onClick={() => setSelectedAssessmentId(assessment.id)}

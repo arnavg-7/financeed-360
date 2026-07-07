@@ -327,7 +327,7 @@ export const learningPlans: LearningPlan[] = [
         duration: "01h 30m",
         lessons: [
           { id: "mutual-funds-m2-l1", title: "How SIPs Build Wealth", type: "video", duration: "20m", summary: "See how disciplined, regular investing compounds over time.", outcomeIds: ["investment-strategy"] },
-          { id: "mutual-funds-m2-l2", title: "Rupee Cost Averaging Explained", type: "reading", duration: "20m", summary: "Understand why investing a fixed amount regularly smooths market timing risk.", outcomeIds: ["quantitative-analysis"] },
+          { id: "mutual-funds-m2-l2", title: "Dollar Cost Averaging Explained", type: "reading", duration: "20m", summary: "Understand why investing a fixed amount regularly smooths market timing risk.", outcomeIds: ["quantitative-analysis"] },
           { id: "mutual-funds-m2-l3", title: "SIP vs Lump Sum", type: "interactive", duration: "20m", summary: "Compare outcomes of SIP and lump-sum investing across market scenarios.", outcomeIds: ["investment-strategy"] },
         ],
       },
