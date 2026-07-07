@@ -2,16 +2,15 @@ import { ArrowRight } from "lucide-react";
 
 export default function HeroBanner() {
   return (
-    <div className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-[#12294f] via-[#1c3f74] to-[#3f6ea8] px-10 py-9">
-      <div
-        aria-hidden
-        className="pointer-events-none absolute -right-10 -top-24 h-72 w-72 rounded-full bg-white/10"
-      />
-      <div
-        aria-hidden
-        className="pointer-events-none absolute -right-24 bottom-[-60px] h-56 w-56 rounded-full bg-white/10"
-      />
-      <div className="relative flex items-center justify-between gap-6">
+    <div className="relative rounded-2xl bg-gradient-to-r from-[#12294f] via-[#1c3f74] to-[#3f6ea8] px-10 py-9">
+      {/* Clipping isolated to this layer only — keeping overflow-hidden off the auto-height
+          content box avoids a browser auto-height collapse bug that overflow-hidden triggers
+          when its only in-flow child is a responsive (breakpoint-switching) flex row. */}
+      <div aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden rounded-2xl">
+        <div className="absolute -right-10 -top-24 h-72 w-72 rounded-full bg-white/10" />
+        <div className="absolute -right-24 bottom-[-60px] h-56 w-56 rounded-full bg-white/10" />
+      </div>
+      <div className="relative flex flex-col items-start gap-5 sm:flex-row sm:items-center sm:justify-between">
         <div className="max-w-xl">
           <h1 className="text-2xl font-semibold text-white">
             Start Your Journey Toward Expertise

@@ -25,3 +25,6 @@ dist-ssr
 
 # Claude Code local runtime
 .claude/scheduled_tasks.lock
+
+# Local Netlify folder
+.netlify

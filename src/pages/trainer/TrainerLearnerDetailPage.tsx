@@ -188,7 +188,7 @@ export default function TrainerLearnerDetailPage() {
         </span>
       </div>
 
-      <div className="flex max-h-[calc(100vh-17rem)] flex-col gap-4 overflow-y-auto pr-1">
+      <div className="flex flex-col gap-4">
         {courseIds.map((cid) => {
         const course = getCourseById(cid);
         const plan = getPlan(cid);
