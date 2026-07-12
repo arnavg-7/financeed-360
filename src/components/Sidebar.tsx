@@ -50,7 +50,6 @@ const adminNav: NavItem[] = [
   { id: "a-programs", label: "Programs", icon: GraduationCap, to: "/admin/programs" },
   { id: "a-courses", label: "Courses", icon: BookOpen, to: "/admin/courses" },
   { id: "a-outcomes", label: "Outcomes", icon: ListChecks, to: "/admin/outcomes" },
-  { id: "a-trainers", label: "Trainers", icon: Users, to: "/admin/trainers" },
   { id: "a-users", label: "Users", icon: Users, to: "/admin/users" },
   { id: "a-policy", label: "Grading Policy", icon: SlidersHorizontal, to: "/admin/grading-policy" },
   { id: "a-rubrics", label: "Rubric Library", icon: LayoutTemplate, to: "/admin/rubrics" },

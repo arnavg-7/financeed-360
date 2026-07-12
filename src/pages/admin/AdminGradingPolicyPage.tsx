@@ -1,12 +1,17 @@
+import { Link } from "react-router-dom";
+import { ArrowRight } from "lucide-react";
 import Shell from "../../components/Shell";
 import PageHeader from "../../components/PageHeader";
 import { useAdminSettings } from "../../context/AdminSettingsContext";
+import { useCourseContent } from "../../context/CourseContentContext";
 import { gradingModeLabel, type GradingMode } from "../../data/gradingPolicy";
 
 const ORG_MODES: GradingMode[] = ["average", "best-of-2", "best-of-3", "pass-fail"];
 
 export default function AdminGradingPolicyPage() {
   const { settings, updateSettings } = useAdminSettings();
+  const { courses } = useCourseContent();
+  const courseList = Object.values(courses);
 
   return (
     <Shell>
@@ -15,8 +20,9 @@ export default function AdminGradingPolicyPage() {
       <div className="rounded-2xl bg-white p-6">
         <h2 className="text-lg font-semibold text-slate-900">Default Grading Policy</h2>
         <p className="mt-1 text-sm text-slate-500">
-          Applied to any assignment a trainer publishes without its own grading policy. Weighted grading always
-          stays per-assignment, since its weights are tied to that assignment's specific rubric criteria.
+          Applied platform-wide to any course — and any assignment within it — that doesn't set a grading policy
+          of its own. Weighted grading always stays per-assignment, since its weights are tied to that assignment's
+          specific rubric criteria.
         </p>
         <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
           {ORG_MODES.map((mode) => {
@@ -53,6 +59,35 @@ export default function AdminGradingPolicyPage() {
             <span className="text-sm text-slate-400">%</span>
           </div>
         )}
+      </div>
+
+      <div className="rounded-2xl bg-white p-6">
+        <h2 className="text-lg font-semibold text-slate-900">Course Overrides</h2>
+        <p className="mt-1 text-sm text-slate-500">
+          Any course can override the platform default with its own grading policy. Open a course to set one.
+        </p>
+        <div className="mt-4 flex flex-col gap-2">
+          {courseList.map((course) => (
+            <Link
+              key={course.id}
+              to={`/admin/courses/${course.id}`}
+              className="flex flex-wrap items-center gap-3 rounded-xl border border-slate-100 p-4 hover:bg-slate-50"
+            >
+              <div className="min-w-[160px] flex-1">
+                <p className="text-sm font-semibold text-slate-800">{course.title}</p>
+                <p className="text-xs text-slate-400">{course.category}</p>
+              </div>
+              <span
+                className={`rounded-full px-2.5 py-1 text-xs font-medium ${
+                  course.gradingPolicy ? "bg-violet-50 text-violet-600" : "bg-slate-100 text-slate-500"
+                }`}
+              >
+                {course.gradingPolicy ? gradingModeLabel[course.gradingPolicy.mode] : "Platform Default"}
+              </span>
+              <ArrowRight size={14} className="shrink-0 text-slate-400" />
+            </Link>
+          ))}
+        </div>
       </div>
 
       <div className="rounded-2xl bg-white p-6">

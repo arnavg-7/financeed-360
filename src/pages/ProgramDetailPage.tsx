@@ -14,7 +14,7 @@ export default function ProgramDetailPage() {
   const { statuses } = useEnrollment();
   const { isCourseUnlockedInProgram } = useLearningProgress();
 
-  if (!program) {
+  if (!program || program.status !== "published") {
     return <Navigate to="/courses" replace />;
   }
 

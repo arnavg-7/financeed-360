@@ -1,21 +1,16 @@
 import { useState } from "react";
 import { useParams, useNavigate, Navigate, Link } from "react-router-dom";
-import { CheckCircle2, PlayCircle, BookOpen, MonitorPlay, ArrowRight, Paperclip, Download } from "lucide-react";
+import { CheckCircle2, ArrowRight, Paperclip, Download, Play, Radio, MousePointerClick } from "lucide-react";
 import Logo from "../components/Logo";
 import LearningJourneyStepper, { type StepperSelection } from "../components/LearningJourneyStepper";
 import AssignmentCard from "../components/AssignmentCard";
 import { getCourseById } from "../data/courses";
-import { type LearningPlan, type LessonType } from "../data/learning";
+import { type LearningPlan, type Lesson } from "../data/learning";
 import { maxAttemptsFor } from "../data/gradingPolicy";
+import { lessonTypeIcon, lessonTypeLabel, lessonCompleteLabel } from "../lib/lessonType";
 import { useLearningProgress } from "../context/LearningProgressContext";
 import { useCourseContent } from "../context/CourseContentContext";
 import { useAdminSettings } from "../context/AdminSettingsContext";
-
-const lessonTypeIcon: Record<LessonType, typeof PlayCircle> = {
-  video: PlayCircle,
-  reading: BookOpen,
-  interactive: MonitorPlay,
-};
 
 function findDefaultSelection(
   plan: LearningPlan | undefined,
@@ -119,12 +114,13 @@ export default function CourseLearnPage() {
               const attemptsUsed = (submission?.attemptHistory?.length ?? 0) + (submission?.status === "graded" ? 1 : 0);
               const canResubmit =
                 submission?.status === "graded" &&
-                attemptsUsed < maxAttemptsFor(assignment.gradingPolicy, settings.defaultGradingPolicy);
+                attemptsUsed < maxAttemptsFor(assignment.gradingPolicy, course.gradingPolicy ?? settings.defaultGradingPolicy);
               return (
                 <AssignmentCard
+                  key={selection.assignmentId}
                   assignment={assignment}
                   submission={submission}
-                  onSubmit={(note) => submitAssignment(course.id, selection.assignmentId!, note)}
+                  onSubmit={(payload) => submitAssignment(course.id, selection.assignmentId!, payload)}
                   onResubmit={canResubmit ? () => resubmitAssignment(course.id, selection.assignmentId!) : undefined}
                 />
               );
@@ -203,10 +199,12 @@ function LessonView({
         <div>
           <h2 className="text-lg font-semibold text-slate-900">{lesson.title}</h2>
           <p className="text-xs uppercase tracking-wide text-slate-400">
-            {lesson.type} • {lesson.duration}
+            {lessonTypeLabel[lesson.type]} • {lesson.duration}
           </p>
         </div>
       </div>
+
+      <LessonStage lesson={lesson} />
 
       <p className="mt-5 text-sm leading-relaxed text-slate-600">{lesson.summary}</p>
 
@@ -237,7 +235,7 @@ function LessonView({
             onClick={() => onComplete(courseId, lesson.id)}
             className="rounded-xl bg-[#12294f] px-6 py-3 text-sm font-medium text-white hover:bg-[#0d1f3d]"
           >
-            Mark as Complete
+            {lessonCompleteLabel[lesson.type]}
           </button>
         )}
         <button
@@ -247,6 +245,73 @@ function LessonView({
           Next
           <ArrowRight size={16} />
         </button>
+      </div>
+    </div>
+  );
+}
+
+/** Format-adaptive "stage" — the consumption surface that changes with the lesson content type. */
+function LessonStage({ lesson }: { lesson: Lesson }) {
+  if (lesson.type === "video") {
+    return (
+      <div className="mt-5 flex aspect-video w-full items-center justify-center rounded-xl bg-slate-900">
+        <div className="flex flex-col items-center gap-2 text-slate-300">
+          <span className="flex h-14 w-14 items-center justify-center rounded-full bg-white/10">
+            <Play size={26} className="ml-0.5 text-white" fill="currentColor" />
+          </span>
+          <span className="text-xs font-medium uppercase tracking-wide">{lesson.duration} video</span>
+        </div>
+      </div>
+    );
+  }
+
+  if (lesson.type === "live") {
+    return (
+      <div className="mt-5 rounded-xl border border-rose-100 bg-rose-50/60 p-5">
+        <div className="flex items-center gap-2 text-rose-600">
+          <Radio size={16} />
+          <span className="text-sm font-semibold">Live instructor-led session</span>
+        </div>
+        <div className="mt-3 grid grid-cols-2 gap-3 text-sm">
+          <div>
+            <p className="text-xs uppercase tracking-wide text-slate-400">Duration</p>
+            <p className="font-medium text-slate-700">{lesson.duration}</p>
+          </div>
+          <div>
+            <p className="text-xs uppercase tracking-wide text-slate-400">Host</p>
+            <p className="font-medium text-slate-700">Dr. Sarah Mitchell</p>
+          </div>
+        </div>
+        <button className="mt-4 flex items-center gap-2 rounded-xl bg-rose-600 px-5 py-2.5 text-sm font-medium text-white hover:bg-rose-700">
+          <Radio size={15} />
+          Join session
+        </button>
+      </div>
+    );
+  }
+
+  if (lesson.type === "interactive") {
+    return (
+      <div className="mt-5 flex flex-col items-center gap-3 rounded-xl border border-violet-100 bg-violet-50/60 p-6 text-center">
+        <span className="flex h-12 w-12 items-center justify-center rounded-full bg-white text-violet-600">
+          <MousePointerClick size={22} />
+        </span>
+        <p className="text-sm font-medium text-slate-700">Hands-on interactive activity</p>
+        <button className="rounded-xl bg-violet-600 px-5 py-2.5 text-sm font-medium text-white hover:bg-violet-700">
+          Launch activity
+        </button>
+      </div>
+    );
+  }
+
+  // reading
+  return (
+    <div className="mt-5 rounded-xl border border-slate-100 bg-slate-50 p-5">
+      <p className="text-xs font-medium uppercase tracking-wide text-slate-400">Reading material</p>
+      <div className="mt-2 space-y-2">
+        <div className="h-2.5 w-full rounded bg-slate-200" />
+        <div className="h-2.5 w-11/12 rounded bg-slate-200" />
+        <div className="h-2.5 w-4/5 rounded bg-slate-200" />
       </div>
     </div>
   );

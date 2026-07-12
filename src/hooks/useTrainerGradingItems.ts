@@ -6,7 +6,8 @@ import { useAdminSettings } from "../context/AdminSettingsContext";
 import { getCourseById } from "../data/courses";
 import { getRosterLearnerById } from "../data/roster";
 import { rosterKey } from "../data/rosterProgress";
-import type { RubricCriterion, AssignmentType } from "../data/learning";
+import type { RubricCriterion, AssignmentType, SubmissionFormat, SubmissionFile } from "../data/learning";
+import { formatOf } from "../lib/submissionFormat";
 
 export interface GradingQueueItem {
   key: string;
@@ -18,9 +19,12 @@ export interface GradingQueueItem {
   assignmentId: string;
   assignmentTitle: string;
   assignmentType: AssignmentType;
+  submissionFormat: SubmissionFormat;
   rubric: RubricCriterion[];
   aiSuggestedScores: RubricScore[];
   submissionText?: string;
+  submissionFiles?: SubmissionFile[];
+  submissionUrl?: string;
   submittedAt?: string;
   isLive: boolean;
 }
@@ -55,9 +59,12 @@ export function useTrainerGradingItems(): GradingQueueItem[] {
         assignmentId: sub.assignmentId,
         assignmentTitle: assignment.title,
         assignmentType: assignment.type,
+        submissionFormat: formatOf(assignment),
         rubric: assignment.rubric,
         aiSuggestedScores: sub.aiSuggestedScores ?? [],
         submissionText: sub.submissionText,
+        submissionFiles: sub.submissionFiles,
+        submissionUrl: sub.submissionUrl,
         submittedAt: sub.submittedAt,
         isLive: true,
       });
@@ -79,9 +86,11 @@ export function useTrainerGradingItems(): GradingQueueItem[] {
         assignmentId: sub.assignmentId,
         assignmentTitle: assignment.title,
         assignmentType: assignment.type,
+        submissionFormat: formatOf(assignment),
         rubric: assignment.rubric,
         aiSuggestedScores: sub.aiSuggestedScores,
         submissionText: sub.submissionText,
+        submissionFiles: sub.submissionFiles,
         submittedAt: sub.submittedAt,
         isLive: false,
       });

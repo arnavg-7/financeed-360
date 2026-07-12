@@ -1,3 +1,5 @@
+import type { GradingPolicy } from "./gradingPolicy";
+
 export interface Faq {
   question: string;
   answer: string;
@@ -10,12 +12,23 @@ export interface AssessmentQuestion {
   outcomeIds?: string[];
 }
 
+/** How a course is primarily delivered. Drives badges, filters, and the learner experience. */
+export type DeliveryFormat =
+  | "video"
+  | "reading"
+  | "live"
+  | "self_paced"
+  | "interactive"
+  | "blended";
+
 export interface CourseDetail {
   id: string;
   category: string;
   image: string;
   credits: number;
   isFree: boolean;
+  /** Primary delivery format of the course. */
+  deliveryFormat: DeliveryFormat;
   title: string;
   lessons: number;
   mockAssessments: string;
@@ -28,6 +41,13 @@ export interface CourseDetail {
   assessmentAvailable: string;
   /** Extra fee to unlock an official certificate on top of free enrollment. */
   certificateFee?: number;
+  /**
+   * This course's own grading policy, sitting between an assignment's policy and the platform
+   * default in the resolution order: assignment.gradingPolicy ?? course.gradingPolicy ??
+   * org default. Unset means every assignment in this course falls straight through to the
+   * platform default (see `AdminSettingsContext`/`computeFinalScore`).
+   */
+  gradingPolicy?: GradingPolicy;
   description: string[];
   learningObjectives: string[];
   reasonsToEnroll: string[];
@@ -56,6 +76,7 @@ export const courses: CourseDetail[] = [
       "https://images.unsplash.com/photo-1454165804606-c3d57bc86b40?auto=format&fit=crop&w=1000&q=60",
     credits: 3,
     isFree: false,
+    deliveryFormat: "blended",
     title: "Certified Financial Planning Essentials",
     lessons: 15,
     mockAssessments: "N/A",
@@ -162,6 +183,7 @@ export const courses: CourseDetail[] = [
       "https://images.unsplash.com/photo-1508385082359-f38ae991e8f2?auto=format&fit=crop&w=1000&q=60",
     credits: 2,
     isFree: true,
+    deliveryFormat: "video",
     title: "Fundamentals of Stock Market Investing",
     lessons: 15,
     mockAssessments: "N/A",
@@ -244,6 +266,7 @@ export const courses: CourseDetail[] = [
       "https://images.unsplash.com/photo-1554224155-6726b3ff858f?auto=format&fit=crop&w=1000&q=60",
     credits: 3,
     isFree: false,
+    deliveryFormat: "self_paced",
     title: "Personal Finance & Budgeting Masterclass",
     lessons: 15,
     mockAssessments: "N/A",
@@ -319,6 +342,7 @@ export const courses: CourseDetail[] = [
       "https://images.unsplash.com/photo-1531973576160-7125cd663d86?auto=format&fit=crop&w=1000&q=60",
     credits: 2,
     isFree: false,
+    deliveryFormat: "blended",
     title: "Mutual Funds & SIP Investing",
     lessons: 15,
     mockAssessments: "N/A",
@@ -392,6 +416,7 @@ export const courses: CourseDetail[] = [
       "https://images.unsplash.com/photo-1554224154-26032ffc0d07?auto=format&fit=crop&w=1000&q=60",
     credits: 3,
     isFree: false,
+    deliveryFormat: "reading",
     title: "Tax Planning for Individuals",
     lessons: 15,
     mockAssessments: "N/A",
@@ -465,6 +490,7 @@ export const courses: CourseDetail[] = [
       "https://images.unsplash.com/photo-1554224155-8d04cb21cd6c?auto=format&fit=crop&w=1000&q=60",
     credits: 3,
     isFree: false,
+    deliveryFormat: "live",
     title: "Corporate Finance Fundamentals",
     lessons: 15,
     mockAssessments: "N/A",
@@ -539,6 +565,7 @@ export const courses: CourseDetail[] = [
       "https://images.unsplash.com/photo-1587351021355-a479a299d2f9?auto=format&fit=crop&w=1000&q=60",
     credits: 3,
     isFree: true,
+    deliveryFormat: "interactive",
     title: "Certificate Course in Hand Splinting",
     lessons: 15,
     mockAssessments: "N/A",

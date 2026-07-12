@@ -1,12 +1,26 @@
 import type { LearningItemState } from "../lib/learningItemStyles";
 import type { GradingPolicy } from "./gradingPolicy";
+import type { AssessmentQuestion } from "./courses";
 
-export type LessonType = "video" | "reading" | "interactive";
+export type LessonType = "video" | "reading" | "interactive" | "live";
 
 /** An attached media/document resource. No backend exists, so only the file name is retained. */
 export interface LessonResource {
   name: string;
   kind: LessonType;
+}
+
+/**
+ * A file a learner attaches to a submission. There is no backend, so `url` is an in-session
+ * object URL (created via `URL.createObjectURL`) used purely for previewing the file while the
+ * page is open — it is absent on seeded/mock submissions, which fall back to a name-only chip.
+ */
+export interface SubmissionFile {
+  name: string;
+  /** Uppercased extension label, e.g. "PDF", "PNG", "MP4". */
+  kind: string;
+  /** In-session object URL for live preview; absent for seeded/mock submissions. */
+  url?: string;
 }
 
 export interface Lesson {
@@ -27,6 +41,26 @@ export interface Module {
 }
 
 export type AssignmentType = "individual" | "group" | "coding";
+
+/**
+ * How a learner submits an assessment. This is the unified assessment discriminator —
+ * every in-course assessment (formerly "assignment") declares one. `coding` mirrors the
+ * legacy `AssignmentType: "coding"`; `mcq` carries its own auto-scored question bank.
+ */
+export type SubmissionFormat =
+  | "mcq"
+  | "written"
+  | "file_upload"
+  | "image"
+  | "video"
+  | "audio"
+  | "coding"
+  | "case_study"
+  | "presentation"
+  | "external_link";
+
+/** The evaluation method communicated to learners and used to pick grading signals. */
+export type EvaluationMethod = "auto" | "manual" | "ai_assisted" | "rubric";
 
 export interface RubricLevel {
   label: string;
@@ -54,6 +88,14 @@ export interface Assignment {
   gradingPolicy?: GradingPolicy;
   /** Present for trainer-authored assignments (vs. the original seeded set). */
   authored?: boolean;
+  /** How the learner submits. Defaults to "written" when absent (legacy seeded assignments). */
+  submissionFormat?: SubmissionFormat;
+  /** Auto-scored question bank — only when submissionFormat === "mcq". */
+  questions?: AssessmentQuestion[];
+  /** Display hint of accepted file kinds for upload formats, e.g. ["PDF","DOCX","ZIP"]. */
+  allowedFileKinds?: string[];
+  /** Communicated evaluation method. Derived from format when absent (see lib/submissionFormat). */
+  evaluationMethod?: EvaluationMethod;
 }
 
 export interface LearningPlan {
@@ -61,6 +103,8 @@ export interface LearningPlan {
   modules: Module[];
   assignments: Assignment[];
   finalAssessmentReleaseAfterModuleId: string;
+  /** Self-paced courses drop sequential lesson/module locks — everything is available at once. */
+  selfPaced?: boolean;
 }
 
 export interface Teammate {
@@ -229,9 +273,10 @@ export const learningPlans: LearningPlan[] = [
       },
       {
         id: "stock-market-a2",
-        title: "Sector Investment Pitch",
-        description: "As a team, research a market sector and pitch an investment thesis with valuation support.",
+        title: "Sector Investment Pitch (Video)",
+        description: "As a team, research a market sector and record a short video pitch of your investment thesis with valuation support.",
         type: "group",
+        submissionFormat: "video",
         groupSize: 3,
         releaseAfterModuleId: "stock-market-m2",
         outcomeIds: ["investment-strategy", "valuation", "quantitative-analysis"],
@@ -239,6 +284,19 @@ export const learningPlans: LearningPlan[] = [
           criterion("market-research", "Market Research", "The sector analysis is thorough and well-sourced.", 25),
           criterion("valuation-reasoning", "Valuation Reasoning", "Valuation methods are applied correctly.", 25),
           criterion("team-presentation", "Team Presentation", "The pitch is clear and reflects shared team effort.", 20),
+        ],
+      },
+      {
+        id: "stock-market-a3",
+        title: "Portfolio Return Calculator",
+        description: "Write a function that computes the annualized return of a portfolio from a list of positions. Automated tests run on submit.",
+        type: "coding",
+        submissionFormat: "coding",
+        releaseAfterModuleId: "stock-market-m3",
+        outcomeIds: ["quantitative-analysis", "portfolio-management"],
+        rubric: [
+          criterion("correctness", "Correctness", "The function returns correct results across test cases.", 30),
+          criterion("code-quality", "Code Quality", "The code is readable and well-structured.", 20),
         ],
       },
     ],
@@ -307,6 +365,7 @@ export const learningPlans: LearningPlan[] = [
       },
     ],
     finalAssessmentReleaseAfterModuleId: "personal-finance-m3",
+    selfPaced: true,
   },
 
   {
@@ -367,6 +426,36 @@ export const learningPlans: LearningPlan[] = [
           criterion("comparative-analysis", "Comparative Analysis", "Funds are compared on consistent, relevant metrics.", 25),
           criterion("data-accuracy", "Data Accuracy", "Figures used are accurate and well sourced.", 20),
           criterion("coordination", "Team Coordination", "The report reflects coordinated team effort.", 15),
+        ],
+      },
+      {
+        id: "mutual-funds-a3",
+        title: "SIP Concepts Quiz",
+        description: "A short auto-graded quiz checking your grasp of SIP and mutual fund fundamentals.",
+        type: "individual",
+        submissionFormat: "mcq",
+        releaseAfterModuleId: "mutual-funds-m1",
+        outcomeIds: ["investment-strategy", "quantitative-analysis"],
+        rubric: [],
+        questions: [
+          {
+            question: "What does SIP stand for?",
+            options: ["Systematic Investment Plan", "Single Investment Product", "Secured Income Payment", "Standard Interest Plan"],
+            correctIndex: 0,
+            outcomeIds: ["investment-strategy"],
+          },
+          {
+            question: "What is the main benefit of investing a fixed amount regularly?",
+            options: ["Guaranteed high returns", "Dollar cost averaging over time", "No market risk at all", "Instant liquidity"],
+            correctIndex: 1,
+            outcomeIds: ["quantitative-analysis"],
+          },
+          {
+            question: "A mutual fund pools money from many investors to primarily do what?",
+            options: ["Lend to a single company", "Invest in a diversified portfolio of securities", "Pay fixed salaries", "Avoid all fees"],
+            correctIndex: 1,
+            outcomeIds: ["investment-strategy"],
+          },
         ],
       },
     ],
@@ -455,8 +544,9 @@ export const learningPlans: LearningPlan[] = [
         title: "Level 2 - Capital Structure and Financing",
         duration: "02h 00m",
         lessons: [
-          { id: "corporate-finance-m2-l1", title: "Debt vs Equity Financing", type: "video", duration: "25m", summary: "Compare the tradeoffs of financing growth with debt versus equity.", outcomeIds: ["capital-budgeting"] },
+          { id: "corporate-finance-m2-l1", title: "Live: Debt vs Equity Financing Clinic", type: "live", duration: "45m", summary: "Join a live instructor-led session comparing the tradeoffs of financing growth with debt versus equity, with real-time Q&A.", outcomeIds: ["capital-budgeting"] },
           { id: "corporate-finance-m2-l2", title: "Cost of Capital", type: "reading", duration: "25m", summary: "Learn how WACC is calculated and why it matters for valuation.", outcomeIds: ["valuation"] },
+          { id: "corporate-finance-m2-l3", title: "Live: WACC Workshop", type: "live", duration: "40m", summary: "A hands-on live workshop building a weighted average cost of capital for a sample firm.", outcomeIds: ["valuation"] },
         ],
       },
       {
@@ -473,8 +563,10 @@ export const learningPlans: LearningPlan[] = [
       {
         id: "corporate-finance-a1",
         title: "Capital Investment Appraisal",
-        description: "Appraise a sample capital project using NPV and IRR and recommend go/no-go.",
+        description: "Appraise a sample capital project using NPV and IRR and recommend go/no-go. Upload your worked spreadsheet or document.",
         type: "individual",
+        submissionFormat: "file_upload",
+        allowedFileKinds: ["XLSX", "PDF", "DOCX"],
         releaseAfterModuleId: "corporate-finance-m1",
         outcomeIds: ["capital-budgeting"],
         rubric: [
@@ -486,8 +578,10 @@ export const learningPlans: LearningPlan[] = [
       {
         id: "corporate-finance-a2",
         title: "Company Valuation Project",
-        description: "As a team, value a company using DCF and comparable company analysis.",
+        description: "As a team, value a company using DCF and comparable company analysis, and submit your presentation deck.",
         type: "group",
+        submissionFormat: "presentation",
+        allowedFileKinds: ["PPTX", "PDF", "KEY"],
         groupSize: 3,
         releaseAfterModuleId: "corporate-finance-m2",
         outcomeIds: ["valuation", "financial-statement-analysis"],
@@ -495,6 +589,19 @@ export const learningPlans: LearningPlan[] = [
           criterion("methodology", "Valuation Methodology", "Methods are applied correctly and consistently.", 25),
           criterion("data-use", "Data Use", "Financial data is used accurately.", 20),
           criterion("report-quality", "Team Report Quality", "The final report is polished and cohesive.", 20),
+        ],
+      },
+      {
+        id: "corporate-finance-a3",
+        title: "Published Valuation Write-up",
+        description: "Publish a short valuation write-up (blog post, Google Doc, or portfolio page) and submit the link.",
+        type: "individual",
+        submissionFormat: "external_link",
+        releaseAfterModuleId: "corporate-finance-m3",
+        outcomeIds: ["valuation"],
+        rubric: [
+          criterion("insight", "Analytical Insight", "The write-up shows clear analytical reasoning.", 25),
+          criterion("communication", "Communication", "Ideas are communicated clearly for a general audience.", 20),
         ],
       },
     ],
@@ -586,6 +693,7 @@ export function setLiveLearningPlans(plans: Record<string, LearningPlan>) {
 }
 
 export function isModuleUnlocked(plan: LearningPlan, moduleId: string, completed: Set<string>): boolean {
+  if (plan.selfPaced) return true;
   const idx = plan.modules.findIndex((m) => m.id === moduleId);
   if (idx <= 0) return true;
   const prevModule = plan.modules[idx - 1];
@@ -602,6 +710,7 @@ export function isLessonUnlocked(
   lessonId: string,
   completed: Set<string>
 ): boolean {
+  if (plan.selfPaced) return true;
   if (!isModuleUnlocked(plan, moduleId, completed)) return false;
   const module = plan.modules.find((m) => m.id === moduleId);
   if (!module) return false;

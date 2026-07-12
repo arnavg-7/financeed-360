@@ -6,7 +6,12 @@ import PageHeader from "../../components/PageHeader";
 import DetailModal from "../../components/DetailModal";
 import { useCourseContent } from "../../context/CourseContentContext";
 import { categories } from "../../data/courses";
-import type { CourseDetail } from "../../data/courses";
+import type { CourseDetail, DeliveryFormat } from "../../data/courses";
+import { deliveryFormatLabel } from "../../lib/deliveryFormat";
+
+const deliveryFormats = Object.keys(deliveryFormatLabel) as DeliveryFormat[];
+const DEFAULT_COURSE_IMAGE =
+  "https://images.unsplash.com/photo-1454165804606-c3d57bc86b40?auto=format&fit=crop&w=1000&q=60";
 
 function slugify(title: string): string {
   return title
@@ -25,6 +30,8 @@ export default function AdminCoursesPage() {
   const [isFree, setIsFree] = useState(false);
   const [price, setPrice] = useState("$25");
   const [credits, setCredits] = useState(2);
+  const [deliveryFormat, setDeliveryFormat] = useState<DeliveryFormat>("self_paced");
+  const [image, setImage] = useState("");
 
   const courseList = Object.values(courses);
 
@@ -34,10 +41,10 @@ export default function AdminCoursesPage() {
     const course: CourseDetail = {
       id,
       category,
-      image:
-        "https://images.unsplash.com/photo-1454165804606-c3d57bc86b40?auto=format&fit=crop&w=1000&q=60",
+      image: image.trim() || DEFAULT_COURSE_IMAGE,
       credits,
       isFree,
+      deliveryFormat,
       title: title.trim(),
       lessons: 0,
       mockAssessments: "N/A",
@@ -63,6 +70,8 @@ export default function AdminCoursesPage() {
     setIsFree(false);
     setPrice("$25");
     setCredits(2);
+    setDeliveryFormat("self_paced");
+    setImage("");
   }
 
   return (
@@ -132,6 +141,17 @@ export default function AdminCoursesPage() {
                 className="w-full resize-none rounded-xl border border-slate-200 px-4 py-2.5 text-sm text-slate-700 outline-none focus:border-slate-400"
               />
             </div>
+            <div>
+              <label className="mb-1.5 block text-sm font-medium text-slate-800">
+                Cover Image URL <span className="font-normal text-slate-400">(optional)</span>
+              </label>
+              <input
+                value={image}
+                onChange={(e) => setImage(e.target.value)}
+                placeholder="Defaults to a stock photo — you can change it later"
+                className="w-full rounded-xl border border-slate-200 px-4 py-2.5 text-sm text-slate-700 outline-none focus:border-slate-400"
+              />
+            </div>
             <div className="grid grid-cols-2 gap-4">
               <div>
                 <label className="mb-1.5 block text-sm font-medium text-slate-800">Category</label>
@@ -159,6 +179,20 @@ export default function AdminCoursesPage() {
                   className="w-full rounded-xl border border-slate-200 px-4 py-2.5 text-sm text-slate-700 outline-none focus:border-slate-400"
                 />
               </div>
+            </div>
+            <div>
+              <label className="mb-1.5 block text-sm font-medium text-slate-800">Delivery format</label>
+              <select
+                value={deliveryFormat}
+                onChange={(e) => setDeliveryFormat(e.target.value as DeliveryFormat)}
+                className="w-full rounded-xl border border-slate-200 px-4 py-2.5 text-sm text-slate-700 outline-none focus:border-slate-400"
+              >
+                {deliveryFormats.map((f) => (
+                  <option key={f} value={f}>
+                    {deliveryFormatLabel[f]}
+                  </option>
+                ))}
+              </select>
             </div>
             <div className="flex items-center gap-3">
               <button

@@ -18,6 +18,7 @@ import StandaloneAssessmentPage from "./pages/StandaloneAssessmentPage";
 import ServiceSupportPage from "./pages/ServiceSupportPage";
 import ProgramDetailPage from "./pages/ProgramDetailPage";
 import ProgressPage from "./pages/ProgressPage";
+import SubmissionShowcasePage from "./pages/SubmissionShowcasePage";
 import TrainerDashboardPage from "./pages/trainer/TrainerDashboardPage";
 import TrainerCoursesPage from "./pages/trainer/TrainerCoursesPage";
 import TrainerCoursePage from "./pages/trainer/TrainerCoursePage";
@@ -28,14 +29,15 @@ import TrainerGradingCoursesPage from "./pages/trainer/TrainerGradingCoursesPage
 import CourseGradingQueuePage from "./pages/trainer/CourseGradingQueuePage";
 import TrainerRosterPage from "./pages/trainer/TrainerRosterPage";
 import TrainerLearnerDetailPage from "./pages/trainer/TrainerLearnerDetailPage";
+import TrainerLearnerViewPage from "./pages/trainer/TrainerLearnerViewPage";
 import AdminDashboardPage from "./pages/admin/AdminDashboardPage";
 import AdminCoursesPage from "./pages/admin/AdminCoursesPage";
 import AdminCourseDetailPage from "./pages/admin/AdminCourseDetailPage";
 import AdminProgramsPage from "./pages/admin/AdminProgramsPage";
 import AdminProgramDetailPage from "./pages/admin/AdminProgramDetailPage";
 import AdminOutcomesPage from "./pages/admin/AdminOutcomesPage";
-import AdminTrainersPage from "./pages/admin/AdminTrainersPage";
 import AdminUsersPage from "./pages/admin/AdminUsersPage";
+import AdminUserDetailPage from "./pages/admin/AdminUserDetailPage";
 import AdminGradingPolicyPage from "./pages/admin/AdminGradingPolicyPage";
 import AdminRubricLibraryPage from "./pages/admin/AdminRubricLibraryPage";
 import AdminIntegrityCasesPage from "./pages/admin/AdminIntegrityCasesPage";
@@ -78,6 +80,7 @@ function App() {
               <Route path="/support" element={<ServiceSupportPage />} />
               <Route path="/programs/:id" element={<ProgramDetailPage />} />
               <Route path="/progress" element={<ProgressPage />} />
+              <Route path="/showcase" element={<SubmissionShowcasePage />} />
 
               <Route path="/trainer" element={<TrainerDashboardPage />} />
               <Route path="/trainer/courses" element={<TrainerCoursesPage />} />
@@ -85,6 +88,7 @@ function App() {
               <Route path="/trainer/courses/:courseId/assignments/new" element={<AssignmentAuthorPage />} />
               <Route path="/trainer/courses/:courseId/assessment" element={<AssessmentAuthorPage />} />
               <Route path="/trainer/courses/:courseId/analytics" element={<AssignmentAnalyticsPage />} />
+              <Route path="/trainer/courses/:courseId/students/:learnerId" element={<TrainerLearnerViewPage />} />
               <Route path="/trainer/courses/:courseId/learners/:learnerId" element={<TrainerLearnerDetailPage />} />
               <Route path="/trainer/grading" element={<TrainerGradingCoursesPage />} />
               <Route path="/trainer/grading/:courseId" element={<CourseGradingQueuePage />} />
@@ -97,8 +101,8 @@ function App() {
               <Route path="/admin/courses" element={<AdminCoursesPage />} />
               <Route path="/admin/courses/:courseId" element={<AdminCourseDetailPage />} />
               <Route path="/admin/outcomes" element={<AdminOutcomesPage />} />
-              <Route path="/admin/trainers" element={<AdminTrainersPage />} />
               <Route path="/admin/users" element={<AdminUsersPage />} />
+              <Route path="/admin/users/:userId" element={<AdminUserDetailPage />} />
               <Route path="/admin/grading-policy" element={<AdminGradingPolicyPage />} />
               <Route path="/admin/rubrics" element={<AdminRubricLibraryPage />} />
               <Route path="/admin/integrity" element={<AdminIntegrityCasesPage />} />

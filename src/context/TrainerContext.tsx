@@ -9,6 +9,7 @@ import {
   type RosterAssessmentResult,
 } from "../data/rosterProgress";
 import { getLearningPlanByCourseId } from "../data/learning";
+import { getCourseById } from "../data/courses";
 import { computeFinalScore } from "../data/gradingPolicy";
 import { useAdminSettings } from "./AdminSettingsContext";
 import type { RubricScore } from "./LearningProgressContext";
@@ -24,7 +25,8 @@ interface TrainerContextValue {
     courseId: string,
     assignmentId: string,
     scores: RubricScore[],
-    finalizedBy: "ai-accepted" | "trainer-adjusted" | "admin-override"
+    finalizedBy: "ai-accepted" | "trainer-adjusted" | "admin-override",
+    feedback?: string
   ) => void;
 }
 
@@ -44,7 +46,8 @@ export function TrainerProvider({ children }: { children: ReactNode }) {
     courseId: string,
     assignmentId: string,
     scores: RubricScore[],
-    finalizedBy: "ai-accepted" | "trainer-adjusted" | "admin-override"
+    finalizedBy: "ai-accepted" | "trainer-adjusted" | "admin-override",
+    feedback?: string
   ) {
     const key = rosterKey(learnerId, courseId, assignmentId);
     const plan = getLearningPlanByCourseId(courseId);
@@ -53,16 +56,17 @@ export function TrainerProvider({ children }: { children: ReactNode }) {
     const rawTotal = scores.reduce((s, x) => s + x.points, 0);
     const rawMax = assignment.rubric.reduce((s, c) => s + c.maxPoints, 0);
     // Roster mock learners have no re-attempt history, but still honor the assignment's grading
-    // policy (or the org default) for modes like pass-fail that don't require multiple attempts.
+    // policy (or the course's, or the org default) for modes like pass-fail that don't require
+    // multiple attempts.
     const { totalScore, maxScore } = computeFinalScore(
       [{ scores, totalScore: rawTotal, maxScore: rawMax, submittedAt: new Date().toISOString() }],
       assignment.gradingPolicy,
       assignment.rubric,
-      settings.defaultGradingPolicy
+      getCourseById(courseId)?.gradingPolicy ?? settings.defaultGradingPolicy
     );
     setRosterSubmissions((prev) =>
       prev[key]
-        ? { ...prev, [key]: { ...prev[key], status: "graded", scores, totalScore, maxScore, finalizedBy } }
+        ? { ...prev, [key]: { ...prev[key], status: "graded", scores, totalScore, maxScore, finalizedBy, trainerFeedback: feedback?.trim() || undefined } }
         : prev
     );
   }

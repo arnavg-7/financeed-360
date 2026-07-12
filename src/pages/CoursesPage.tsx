@@ -4,28 +4,34 @@ import Shell from "../components/Shell";
 import PageHeader from "../components/PageHeader";
 import CourseCard from "../components/CourseCard";
 import ProgramCard from "../components/ProgramCard";
-import { categories, getLiveCourses } from "../data/courses";
+import { categories, getLiveCourses, type DeliveryFormat } from "../data/courses";
 import { getLivePrograms } from "../data/programs";
 import { useEnrollment } from "../context/EnrollmentContext";
+import { deliveryFormatLabel, deliveryFormatIcon } from "../lib/deliveryFormat";
 
 type Tab = "all" | "mine" | "programs";
+
+const deliveryFormats = Object.keys(deliveryFormatLabel) as DeliveryFormat[];
 
 export default function CoursesPage() {
   const [tab, setTab] = useState<Tab>("all");
   const [activeCategory, setActiveCategory] = useState("All");
+  const [activeFormat, setActiveFormat] = useState<DeliveryFormat | "all">("all");
+  const [showFilters, setShowFilters] = useState(false);
   const [query, setQuery] = useState("");
   const { statuses } = useEnrollment();
   const courses = getLiveCourses();
-  const programs = getLivePrograms();
+  const programs = getLivePrograms().filter((program) => program.status === "published");
 
   const filtered = useMemo(() => {
     return courses.filter((course) => {
       const matchesCategory = activeCategory === "All" || course.category === activeCategory;
+      const matchesFormat = activeFormat === "all" || course.deliveryFormat === activeFormat;
       const matchesQuery = course.title.toLowerCase().includes(query.toLowerCase());
       const matchesTab = tab === "all" || Boolean(statuses[course.id]);
-      return matchesCategory && matchesQuery && matchesTab;
+      return matchesCategory && matchesFormat && matchesQuery && matchesTab;
     });
-  }, [courses, activeCategory, query, tab, statuses]);
+  }, [courses, activeCategory, activeFormat, query, tab, statuses]);
 
   return (
     <Shell>
@@ -80,7 +86,14 @@ export default function CoursesPage() {
                   className="w-40 text-sm text-slate-700 outline-none placeholder:text-slate-400"
                 />
               </div>
-              <button className="flex items-center gap-2 rounded-xl border border-slate-200 px-4 py-2 text-sm font-medium text-slate-600 hover:bg-slate-50">
+              <button
+                onClick={() => setShowFilters((v) => !v)}
+                className={`flex items-center gap-2 rounded-xl border px-4 py-2 text-sm font-medium transition-colors ${
+                  showFilters || activeFormat !== "all"
+                    ? "border-slate-900 bg-slate-900 text-white"
+                    : "border-slate-200 text-slate-600 hover:bg-slate-50"
+                }`}
+              >
                 Filters
                 <SlidersHorizontal size={15} />
               </button>
@@ -122,6 +135,27 @@ export default function CoursesPage() {
               })}
             </div>
 
+            {showFilters && (
+              <div className="mt-4 flex flex-wrap items-center gap-2 rounded-xl bg-slate-50 p-3">
+                <span className="mr-1 text-xs font-medium uppercase tracking-wide text-slate-400">
+                  Delivery format
+                </span>
+                <FormatChip label="All formats" active={activeFormat === "all"} onClick={() => setActiveFormat("all")} />
+                {deliveryFormats.map((f) => {
+                  const Icon = deliveryFormatIcon[f];
+                  return (
+                    <FormatChip
+                      key={f}
+                      label={deliveryFormatLabel[f]}
+                      icon={<Icon size={13} />}
+                      active={activeFormat === f}
+                      onClick={() => setActiveFormat(f)}
+                    />
+                  );
+                })}
+              </div>
+            )}
+
             <div className="mt-6 grid grid-cols-1 gap-6 sm:grid-cols-2 xl:grid-cols-3">
               {filtered.map((course) => (
                 <CourseCard key={course.id} course={course} />
@@ -136,5 +170,29 @@ export default function CoursesPage() {
         )}
       </div>
     </Shell>
+  );
+}
+
+function FormatChip({
+  label,
+  icon,
+  active,
+  onClick,
+}: {
+  label: string;
+  icon?: React.ReactNode;
+  active: boolean;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      onClick={onClick}
+      className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium transition-colors ${
+        active ? "border-slate-900 bg-white text-slate-900" : "border-slate-200 text-slate-500 hover:bg-white"
+      }`}
+    >
+      {icon}
+      {label}
+    </button>
   );
 }

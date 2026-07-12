@@ -17,11 +17,21 @@ import BooksIcon from "../components/icons/BooksIcon";
 import MedalIcon from "../components/icons/MedalIcon";
 import { useEnrollment } from "../context/EnrollmentContext";
 import { useLearningProgress } from "../context/LearningProgressContext";
+import { useAdminSettings } from "../context/AdminSettingsContext";
 import { courses, getCourseById } from "../data/courses";
-import { computeModuleState, computeLessonState } from "../data/learning";
+import { computeModuleState, computeLessonState, type LessonType } from "../data/learning";
 import { useCourseContent } from "../context/CourseContentContext";
 import { getOutcomeById } from "../data/outcomes";
 import { learningItemToneClasses, learningItemIcon } from "../lib/learningItemStyles";
+import { deliveryFormatLabel, deliveryFormatIcon } from "../lib/deliveryFormat";
+import { lessonTypeLabel, lessonTypeIcon, lessonTypeTone } from "../lib/lessonType";
+import {
+  formatOf,
+  submissionFormatLabel,
+  submissionFormatIcon,
+  evaluationMethodLabel,
+  deriveEvaluation,
+} from "../lib/submissionFormat";
 import {
   getCompetencyLevel,
   competencyLevelStyles,
@@ -30,6 +40,7 @@ import {
 } from "../lib/gamification";
 
 const tabs = [
+  "How You'll Learn",
   "Learning Objectives",
   "Reason to Enroll",
   "Ideal Participants",
@@ -69,6 +80,7 @@ export default function CourseDetailPage() {
   const [toast, setToast] = useState<string | null>(null);
   const { statuses, submitEnrollment, markEnrolled, markInProgress, markCertified } = useEnrollment();
   const { getPlan, getAssessmentQuestions } = useCourseContent();
+  const { settings } = useAdminSettings();
   const {
     completedLessonIds,
     courseProgressPercent,
@@ -100,6 +112,15 @@ export default function CourseDetailPage() {
   const hasCertificateFee = Boolean(course.certificateFee);
   const plan = getPlan(course.id);
   const completedSet = completedLessonIds[course.id] ?? new Set<string>();
+  const DeliveryFormatIcon = deliveryFormatIcon[course.deliveryFormat];
+
+  // Lesson-type breakdown (e.g. "8 videos · 4 readings · 2 live sessions").
+  const lessonTypeCounts = (plan?.modules ?? [])
+    .flatMap((m) => m.lessons)
+    .reduce<Record<string, number>>((acc, l) => {
+      acc[l.type] = (acc[l.type] ?? 0) + 1;
+      return acc;
+    }, {});
   const courseOutcomeIds = plan
     ? Array.from(
         new Set([
@@ -217,6 +238,7 @@ export default function CourseDetailPage() {
 
           <div className="mt-6 flex flex-col gap-4 border-t border-slate-100 pt-6 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex flex-1 flex-wrap gap-3">
+              <Chip icon={<DeliveryFormatIcon size={15} />} label="Delivery" value={deliveryFormatLabel[course.deliveryFormat]} />
               <Chip icon={<FileText size={15} />} label="Certificate Earned" value={course.certificateEarned} />
               <Chip icon={<Clock size={15} />} label="Duration" value={course.duration} />
               <Chip icon={<AlertTriangle size={15} />} label="Assessment" value={course.assessmentAvailable} />
@@ -413,6 +435,92 @@ export default function CourseDetailPage() {
         </div>
 
         <div className="max-h-[520px] overflow-y-auto pt-6 pr-1">
+          {activeTab === "How You'll Learn" && (
+            <div className="flex flex-col gap-6">
+              <div>
+                <h4 className="text-sm font-semibold text-slate-900">How learning is delivered</h4>
+                <div className="mt-3 flex flex-wrap gap-2">
+                  {Object.keys(lessonTypeCounts).length === 0 ? (
+                    <p className="text-sm text-slate-400">Lessons will be published soon.</p>
+                  ) : (
+                    (Object.entries(lessonTypeCounts) as [LessonType, number][]).map(([type, count]) => {
+                      const TypeIcon = lessonTypeIcon[type];
+                      return (
+                        <span
+                          key={type}
+                          className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium ${lessonTypeTone[type]}`}
+                        >
+                          <TypeIcon size={13} />
+                          {count} {lessonTypeLabel[type].toLowerCase()}
+                          {count === 1 ? "" : "s"}
+                        </span>
+                      );
+                    })
+                  )}
+                </div>
+              </div>
+
+              <div>
+                <h4 className="text-sm font-semibold text-slate-900">Assessments &amp; how they're evaluated</h4>
+                <div className="mt-3 flex flex-col gap-2">
+                  {(plan?.assignments ?? []).map((assignment) => {
+                    const fmt = formatOf(assignment);
+                    const FmtIcon = submissionFormatIcon[fmt];
+                    const evalMethod = deriveEvaluation(fmt, settings.aiGradingEnabled, assignment.evaluationMethod)
+                      .evaluationMethod;
+                    return (
+                      <div
+                        key={assignment.id}
+                        className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-100 px-4 py-3"
+                      >
+                        <span className="flex items-center gap-2 text-sm font-medium text-slate-700">
+                          <FmtIcon size={14} />
+                          {assignment.title}
+                        </span>
+                        <span className="flex items-center gap-2 text-[11px] font-medium">
+                          <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-slate-600">
+                            {submissionFormatLabel[fmt]}
+                          </span>
+                          <span className="rounded-full bg-sky-50 px-2.5 py-0.5 text-sky-600">
+                            {evaluationMethodLabel[evalMethod]}
+                          </span>
+                        </span>
+                      </div>
+                    );
+                  })}
+                  <div className="flex items-center justify-between rounded-xl border border-slate-100 px-4 py-3">
+                    <span className="flex items-center gap-2 text-sm font-medium text-slate-700">
+                      <FileText size={14} />
+                      Final Assessment
+                    </span>
+                    <span className="flex items-center gap-2 text-[11px] font-medium">
+                      <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-slate-600">Multiple Choice Quiz</span>
+                      <span className="rounded-full bg-sky-50 px-2.5 py-0.5 text-sky-600">Automatically graded</span>
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              <div>
+                <h4 className="text-sm font-semibold text-slate-900">Your learning journey</h4>
+                <div className="mt-3 flex flex-wrap items-center gap-2 text-xs font-medium text-slate-600">
+                  {["Complete modules", "Submit assessments", "Pass final assessment", "Earn certificate"].map(
+                    (step, i, arr) => (
+                      <span key={step} className="flex items-center gap-2">
+                        <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-100 px-3 py-1.5">
+                          <span className="flex h-4 w-4 items-center justify-center rounded-full bg-[#12294f] text-[10px] text-white">
+                            {i + 1}
+                          </span>
+                          {step}
+                        </span>
+                        {i < arr.length - 1 && <ArrowRight size={13} className="text-slate-300" />}
+                      </span>
+                    )
+                  )}
+                </div>
+              </div>
+            </div>
+          )}
           {activeTab === "Learning Objectives" && (
             <ObjectiveList
               heading={`What will you learn in ${course.title} ?`}
@@ -458,7 +566,15 @@ export default function CourseDetailPage() {
                               <LessonIcon size={14} />
                               {lesson.title}
                             </span>
-                            <span className="text-xs text-slate-400">{lesson.duration}</span>
+                            <span className="flex items-center gap-2">
+                              <span
+                                className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium ${lessonTypeTone[lesson.type]}`}
+                              >
+                                <LessonTypeBadgeIcon type={lesson.type} />
+                                {lessonTypeLabel[lesson.type]}
+                              </span>
+                              <span className="text-xs text-slate-400">{lesson.duration}</span>
+                            </span>
                           </div>
                         );
                       })}
@@ -476,20 +592,32 @@ export default function CourseDetailPage() {
                 <div>
                   <h4 className="text-sm font-semibold text-slate-900">Assignments</h4>
                   <div className="mt-2 flex flex-col gap-2">
-                    {plan.assignments.map((assignment) => (
-                      <div
-                        key={assignment.id}
-                        className="flex items-center justify-between rounded-xl border border-slate-100 px-4 py-3"
-                      >
-                        <span className="flex items-center gap-2 text-sm font-medium text-slate-700">
-                          {assignment.type === "group" ? <Users size={14} /> : <User size={14} />}
-                          {assignment.title}
-                        </span>
-                        <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-medium text-slate-500">
-                          {assignment.type === "group" ? "Group" : "Individual"}
-                        </span>
-                      </div>
-                    ))}
+                    {plan.assignments.map((assignment) => {
+                      const fmt = formatOf(assignment);
+                      const FmtIcon = submissionFormatIcon[fmt];
+                      const evalMethod = deriveEvaluation(fmt, settings.aiGradingEnabled, assignment.evaluationMethod)
+                        .evaluationMethod;
+                      return (
+                        <div
+                          key={assignment.id}
+                          className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-100 px-4 py-3"
+                        >
+                          <span className="flex items-center gap-2 text-sm font-medium text-slate-700">
+                            {assignment.type === "group" ? <Users size={14} /> : <User size={14} />}
+                            {assignment.title}
+                          </span>
+                          <span className="flex items-center gap-2">
+                            <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-medium text-slate-600">
+                              <FmtIcon size={12} />
+                              {submissionFormatLabel[fmt]}
+                            </span>
+                            <span className="rounded-full bg-sky-50 px-2.5 py-0.5 text-[11px] font-medium text-sky-600">
+                              {evaluationMethodLabel[evalMethod]}
+                            </span>
+                          </span>
+                        </div>
+                      );
+                    })}
                   </div>
                 </div>
               )}
@@ -578,6 +706,11 @@ export default function CourseDetailPage() {
       )}
     </Shell>
   );
+}
+
+function LessonTypeBadgeIcon({ type }: { type: LessonType }) {
+  const Icon = lessonTypeIcon[type];
+  return <Icon size={11} />;
 }
 
 function InfoRow({ icon, label, value }: { icon: React.ReactNode; label: string; value: string }) {

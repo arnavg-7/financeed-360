@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Link } from "react-router-dom";
 import { Pencil, ClipboardEdit, Search } from "lucide-react";
 import Shell from "../../components/Shell";
 import PageHeader from "../../components/PageHeader";
@@ -171,19 +172,24 @@ export default function AdminUsersPage() {
           )}
           {users.map((user) => (
             <div key={user.id} className="flex flex-wrap items-center gap-3 rounded-xl border border-slate-100 p-4">
-              {user.avatar ? (
-                <img src={user.avatar} alt={user.name} className="h-10 w-10 shrink-0 rounded-full object-cover" />
-              ) : (
-                <span
-                  className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-xs font-bold text-white ${user.avatarColor}`}
-                >
-                  {initials(user.name)}
-                </span>
-              )}
-              <div className="min-w-[160px] flex-1">
-                <p className="text-sm font-semibold text-slate-900">{user.name}</p>
-                <p className="text-xs text-slate-400">{user.detail}</p>
-              </div>
+              <Link
+                to={`/admin/users/${user.id}`}
+                className="-m-1 flex min-w-[160px] flex-1 items-center gap-3 rounded-lg p-1 hover:bg-slate-50"
+              >
+                {user.avatar ? (
+                  <img src={user.avatar} alt={user.name} className="h-10 w-10 shrink-0 rounded-full object-cover" />
+                ) : (
+                  <span
+                    className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-xs font-bold text-white ${user.avatarColor}`}
+                  >
+                    {initials(user.name)}
+                  </span>
+                )}
+                <div className="min-w-[160px] flex-1">
+                  <p className="text-sm font-semibold text-slate-900">{user.name}</p>
+                  <p className="text-xs text-slate-400">{user.detail}</p>
+                </div>
+              </Link>
               <span
                 className={`rounded-full px-2.5 py-1 text-xs font-medium ${
                   user.role === "Trainer" ? "bg-violet-50 text-violet-600" : "bg-sky-50 text-sky-700"

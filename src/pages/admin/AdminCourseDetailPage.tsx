@@ -1,33 +1,54 @@
 import { useRef, useState } from "react";
 import { useParams, Navigate } from "react-router-dom";
-import { Plus, Pencil, BookOpen, Clock, Upload, Paperclip, Video, FileText, MousePointerClick, X } from "lucide-react";
+import { Plus, Pencil, BookOpen, Clock, Upload, Paperclip, Video, FileText, MousePointerClick, Radio, X } from "lucide-react";
 import Shell from "../../components/Shell";
 import PageHeader from "../../components/PageHeader";
 import DetailModal from "../../components/DetailModal";
 import { useCourseContent } from "../../context/CourseContentContext";
+import { useAdminSettings } from "../../context/AdminSettingsContext";
 import { getLiveOutcomes } from "../../data/outcomes";
 import { getCourseOutcomeIds } from "../../lib/gamification";
+import { gradingModeLabel, type GradingMode } from "../../data/gradingPolicy";
+import { categories, type DeliveryFormat } from "../../data/courses";
+import { deliveryFormatLabel } from "../../lib/deliveryFormat";
 import type { Module, Lesson, LessonType, LessonResource } from "../../data/learning";
 
-const LESSON_TYPES: LessonType[] = ["video", "reading", "interactive"];
+const LESSON_TYPES: LessonType[] = ["video", "reading", "interactive", "live"];
+const COURSE_GRADING_MODES: GradingMode[] = ["average", "best-of-2", "best-of-3", "pass-fail"];
+const DELIVERY_FORMATS = Object.keys(deliveryFormatLabel) as DeliveryFormat[];
+
+interface CourseMetaDraft {
+  title: string;
+  category: string;
+  image: string;
+  descriptionText: string;
+  isFree: boolean;
+  price: string;
+  credits: number;
+  certificateFee: string;
+  deliveryFormat: DeliveryFormat;
+  contentProvider: string;
+  certificateEarned: string;
+  duration: string;
+  assessmentAvailable: string;
+}
 
 /** Type-adaptive upload config. No backend, so we only capture the chosen file's name. */
 const RESOURCE_CONFIG: Record<LessonType, { label: string; hint: string; accept: string; Icon: typeof Video }> = {
   video: { label: "Upload video", hint: "MP4, MOV or a streaming link file", accept: "video/*", Icon: Video },
   reading: { label: "Upload document", hint: "PDF, DOC or DOCX", accept: ".pdf,.doc,.docx,.txt", Icon: FileText },
   interactive: { label: "Upload resource", hint: "Any interactive package or file", accept: "*", Icon: MousePointerClick },
+  live: { label: "Attach session material", hint: "Slides, agenda, or a meeting link file", accept: "*", Icon: Radio },
 };
 
 export default function AdminCourseDetailPage() {
   const { courseId } = useParams();
   const { courses, updateCourseMeta, getPlan, addModule, addLesson } = useCourseContent();
+  const { settings } = useAdminSettings();
 
-  const [editingMeta, setEditingMeta] = useState(false);
+  const [metaDraft, setMetaDraft] = useState<CourseMetaDraft | null>(null);
   const [addingModule, setAddingModule] = useState(false);
   const [addingLessonTo, setAddingLessonTo] = useState<string | null>(null);
-
-  const [titleDraft, setTitleDraft] = useState("");
-  const [descriptionDraft, setDescriptionDraft] = useState("");
 
   const [moduleTitle, setModuleTitle] = useState("");
   const [moduleDuration, setModuleDuration] = useState("01h 00m");
@@ -48,17 +69,48 @@ export default function AdminCourseDetailPage() {
   }
 
   function openMetaEditor() {
-    setTitleDraft(course!.title);
-    setDescriptionDraft(course!.description[0] ?? "");
-    setEditingMeta(true);
+    setMetaDraft({
+      title: course!.title,
+      category: course!.category,
+      image: course!.image,
+      descriptionText: course!.description.join("\n"),
+      isFree: course!.isFree,
+      price: course!.price,
+      credits: course!.credits,
+      certificateFee: course!.certificateFee != null ? String(course!.certificateFee) : "",
+      deliveryFormat: course!.deliveryFormat,
+      contentProvider: course!.contentProvider,
+      certificateEarned: course!.certificateEarned,
+      duration: course!.duration,
+      assessmentAvailable: course!.assessmentAvailable,
+    });
+  }
+
+  function patchDraft(patch: Partial<CourseMetaDraft>) {
+    setMetaDraft((prev) => (prev ? { ...prev, ...patch } : prev));
   }
 
   function saveMeta() {
+    if (!metaDraft) return;
     updateCourseMeta(courseId!, {
-      title: titleDraft.trim() || course!.title,
-      description: descriptionDraft.trim() ? [descriptionDraft.trim()] : course!.description,
+      title: metaDraft.title.trim() || course!.title,
+      category: metaDraft.category,
+      image: metaDraft.image.trim() || course!.image,
+      description: metaDraft.descriptionText
+        .split("\n")
+        .map((line) => line.trim())
+        .filter(Boolean),
+      isFree: metaDraft.isFree,
+      price: metaDraft.isFree ? "Free" : metaDraft.price.trim() || course!.price,
+      credits: metaDraft.credits,
+      certificateFee: metaDraft.certificateFee.trim() ? Number(metaDraft.certificateFee) : undefined,
+      deliveryFormat: metaDraft.deliveryFormat,
+      contentProvider: metaDraft.contentProvider.trim() || course!.contentProvider,
+      certificateEarned: metaDraft.certificateEarned.trim() || course!.certificateEarned,
+      duration: metaDraft.duration.trim() || course!.duration,
+      assessmentAvailable: metaDraft.assessmentAvailable.trim() || course!.assessmentAvailable,
     });
-    setEditingMeta(false);
+    setMetaDraft(null);
   }
 
   function saveModule() {
@@ -154,6 +206,66 @@ export default function AdminCourseDetailPage() {
       </div>
 
       <div className="rounded-2xl bg-white p-6">
+        <h2 className="text-lg font-semibold text-slate-900">Grading Policy</h2>
+        <p className="mt-1 text-sm text-slate-500">
+          Overrides the platform default for every assignment in this course, unless that assignment sets its own
+          policy. Weighted grading always stays per-assignment, since its weights are tied to that assignment's
+          specific rubric criteria.
+        </p>
+        <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-5">
+          <button
+            onClick={() => updateCourseMeta(courseId, { gradingPolicy: undefined })}
+            className={`rounded-xl border px-3 py-2.5 text-left text-sm font-medium transition-colors ${
+              !course.gradingPolicy
+                ? "border-[#12294f] bg-[#12294f] text-white"
+                : "border-slate-200 text-slate-600 hover:bg-slate-50"
+            }`}
+          >
+            Platform Default
+          </button>
+          {COURSE_GRADING_MODES.map((mode) => {
+            const active = course.gradingPolicy?.mode === mode;
+            return (
+              <button
+                key={mode}
+                onClick={() => updateCourseMeta(courseId, { gradingPolicy: { ...(course.gradingPolicy ?? {}), mode } })}
+                className={`rounded-xl border px-3 py-2.5 text-left text-sm font-medium transition-colors ${
+                  active ? "border-[#12294f] bg-[#12294f] text-white" : "border-slate-200 text-slate-600 hover:bg-slate-50"
+                }`}
+              >
+                {gradingModeLabel[mode]}
+              </button>
+            );
+          })}
+        </div>
+
+        {course.gradingPolicy?.mode === "pass-fail" && (
+          <div className="mt-4 flex items-center gap-2">
+            <label className="text-sm text-slate-600">Pass threshold</label>
+            <input
+              type="number"
+              min={0}
+              max={100}
+              value={course.gradingPolicy.passThreshold ?? 60}
+              onChange={(e) =>
+                updateCourseMeta(courseId, {
+                  gradingPolicy: { ...course.gradingPolicy!, passThreshold: Number(e.target.value) },
+                })
+              }
+              className="w-20 rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-700 outline-none focus:border-slate-400"
+            />
+            <span className="text-sm text-slate-400">%</span>
+          </div>
+        )}
+
+        <p className="mt-4 text-xs text-slate-400">
+          {course.gradingPolicy
+            ? `This course overrides the platform default with: ${gradingModeLabel[course.gradingPolicy.mode]}.`
+            : `This course currently inherits the platform default: ${gradingModeLabel[settings.defaultGradingPolicy.mode]}.`}
+        </p>
+      </div>
+
+      <div className="rounded-2xl bg-white p-6">
         <div className="flex items-center justify-between">
           <h2 className="text-lg font-semibold text-slate-900">Modules &amp; Lessons</h2>
           <button
@@ -218,29 +330,174 @@ export default function AdminCourseDetailPage() {
         </div>
       </div>
 
-      {editingMeta && (
-        <DetailModal title="Edit Course Details" onClose={() => setEditingMeta(false)}>
-          <div className="flex flex-col gap-4">
+      {metaDraft && (
+        <DetailModal
+          title="Edit Course Details"
+          subtitle="Everything shown on this course's card and detail page."
+          onClose={() => setMetaDraft(null)}
+        >
+          <div className="flex flex-col gap-5">
             <div>
               <label className="mb-1.5 block text-sm font-medium text-slate-800">Title</label>
               <input
-                value={titleDraft}
-                onChange={(e) => setTitleDraft(e.target.value)}
+                value={metaDraft.title}
+                onChange={(e) => patchDraft({ title: e.target.value })}
                 className="w-full rounded-xl border border-slate-200 px-4 py-2.5 text-sm text-slate-700 outline-none focus:border-slate-400"
               />
             </div>
+
             <div>
               <label className="mb-1.5 block text-sm font-medium text-slate-800">Description</label>
               <textarea
-                value={descriptionDraft}
-                onChange={(e) => setDescriptionDraft(e.target.value)}
-                rows={3}
+                value={metaDraft.descriptionText}
+                onChange={(e) => patchDraft({ descriptionText: e.target.value })}
+                rows={4}
+                placeholder="One bullet point per line"
                 className="w-full resize-none rounded-xl border border-slate-200 px-4 py-2.5 text-sm text-slate-700 outline-none focus:border-slate-400"
               />
+              <p className="mt-1 text-xs text-slate-400">Each line becomes its own bullet on the course page.</p>
             </div>
+
+            <div>
+              <label className="mb-1.5 block text-sm font-medium text-slate-800">Cover Image URL</label>
+              <div className="flex items-center gap-3">
+                <img
+                  src={metaDraft.image}
+                  alt="Cover preview"
+                  className="h-14 w-20 shrink-0 rounded-lg border border-slate-200 object-cover"
+                />
+                <input
+                  value={metaDraft.image}
+                  onChange={(e) => patchDraft({ image: e.target.value })}
+                  placeholder="https://…"
+                  className="w-full rounded-xl border border-slate-200 px-4 py-2.5 text-sm text-slate-700 outline-none focus:border-slate-400"
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-4">
+              <div>
+                <label className="mb-1.5 block text-sm font-medium text-slate-800">Category</label>
+                <select
+                  value={metaDraft.category}
+                  onChange={(e) => patchDraft({ category: e.target.value })}
+                  className="w-full rounded-xl border border-slate-200 px-4 py-2.5 text-sm text-slate-700 outline-none focus:border-slate-400"
+                >
+                  {categories
+                    .filter((c) => c !== "All")
+                    .map((c) => (
+                      <option key={c} value={c}>
+                        {c}
+                      </option>
+                    ))}
+                </select>
+              </div>
+              <div>
+                <label className="mb-1.5 block text-sm font-medium text-slate-800">Delivery format</label>
+                <select
+                  value={metaDraft.deliveryFormat}
+                  onChange={(e) => patchDraft({ deliveryFormat: e.target.value as DeliveryFormat })}
+                  className="w-full rounded-xl border border-slate-200 px-4 py-2.5 text-sm text-slate-700 outline-none focus:border-slate-400"
+                >
+                  {DELIVERY_FORMATS.map((f) => (
+                    <option key={f} value={f}>
+                      {deliveryFormatLabel[f]}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-4">
+              <div>
+                <label className="mb-1.5 block text-sm font-medium text-slate-800">Credits</label>
+                <input
+                  type="number"
+                  min={0}
+                  value={metaDraft.credits}
+                  onChange={(e) => patchDraft({ credits: Number(e.target.value) })}
+                  className="w-full rounded-xl border border-slate-200 px-4 py-2.5 text-sm text-slate-700 outline-none focus:border-slate-400"
+                />
+              </div>
+              <div>
+                <label className="mb-1.5 block text-sm font-medium text-slate-800">Duration</label>
+                <input
+                  value={metaDraft.duration}
+                  onChange={(e) => patchDraft({ duration: e.target.value })}
+                  placeholder="60 Hours"
+                  className="w-full rounded-xl border border-slate-200 px-4 py-2.5 text-sm text-slate-700 outline-none focus:border-slate-400"
+                />
+              </div>
+            </div>
+
+            <div className="flex items-center gap-3">
+              <button
+                onClick={() => patchDraft({ isFree: !metaDraft.isFree })}
+                className={`shrink-0 rounded-xl border px-4 py-2.5 text-sm font-medium transition-colors ${
+                  metaDraft.isFree
+                    ? "border-[#12294f] bg-[#12294f] text-white"
+                    : "border-slate-200 text-slate-600 hover:bg-slate-50"
+                }`}
+              >
+                {metaDraft.isFree ? "Free course" : "Paid course"}
+              </button>
+              {!metaDraft.isFree && (
+                <input
+                  value={metaDraft.price}
+                  onChange={(e) => patchDraft({ price: e.target.value })}
+                  placeholder="$25"
+                  className="flex-1 rounded-xl border border-slate-200 px-4 py-2.5 text-sm text-slate-700 outline-none focus:border-slate-400"
+                />
+              )}
+            </div>
+
+            <div>
+              <label className="mb-1.5 block text-sm font-medium text-slate-800">
+                Certificate fee <span className="font-normal text-slate-400">(optional, on top of enrollment)</span>
+              </label>
+              <input
+                type="number"
+                min={0}
+                value={metaDraft.certificateFee}
+                onChange={(e) => patchDraft({ certificateFee: e.target.value })}
+                placeholder="No extra fee"
+                className="w-full rounded-xl border border-slate-200 px-4 py-2.5 text-sm text-slate-700 outline-none focus:border-slate-400"
+              />
+            </div>
+
+            <div className="grid grid-cols-2 gap-4">
+              <div>
+                <label className="mb-1.5 block text-sm font-medium text-slate-800">Content provider</label>
+                <input
+                  value={metaDraft.contentProvider}
+                  onChange={(e) => patchDraft({ contentProvider: e.target.value })}
+                  className="w-full rounded-xl border border-slate-200 px-4 py-2.5 text-sm text-slate-700 outline-none focus:border-slate-400"
+                />
+              </div>
+              <div>
+                <label className="mb-1.5 block text-sm font-medium text-slate-800">Certificate earned</label>
+                <input
+                  value={metaDraft.certificateEarned}
+                  onChange={(e) => patchDraft({ certificateEarned: e.target.value })}
+                  placeholder="Participation Certificate"
+                  className="w-full rounded-xl border border-slate-200 px-4 py-2.5 text-sm text-slate-700 outline-none focus:border-slate-400"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className="mb-1.5 block text-sm font-medium text-slate-800">Assessment availability</label>
+              <input
+                value={metaDraft.assessmentAvailable}
+                onChange={(e) => patchDraft({ assessmentAvailable: e.target.value })}
+                placeholder="Available"
+                className="w-full rounded-xl border border-slate-200 px-4 py-2.5 text-sm text-slate-700 outline-none focus:border-slate-400"
+              />
+            </div>
+
             <div className="flex justify-end gap-3 border-t border-slate-100 pt-4">
               <button
-                onClick={() => setEditingMeta(false)}
+                onClick={() => setMetaDraft(null)}
                 className="rounded-xl border border-slate-200 px-5 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
               >
                 Cancel

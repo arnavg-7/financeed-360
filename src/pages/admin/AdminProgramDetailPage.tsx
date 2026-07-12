@@ -1,12 +1,15 @@
+import { useState } from "react";
 import { useParams, Navigate } from "react-router-dom";
 import { Plus, X, ArrowUp, ArrowDown, BookOpen, GraduationCap, Layers } from "lucide-react";
 import Shell from "../../components/Shell";
 import PageHeader from "../../components/PageHeader";
+import DetailModal from "../../components/DetailModal";
 import { useCourseContent } from "../../context/CourseContentContext";
 
 export default function AdminProgramDetailPage() {
   const { programId } = useParams();
-  const { programs, courses, getPlan, reorderProgramCourses } = useCourseContent();
+  const { programs, courses, getPlan, reorderProgramCourses, updateProgram } = useCourseContent();
+  const [confirmPublish, setConfirmPublish] = useState(false);
 
   const program = programId ? programs[programId] : undefined;
 
@@ -49,12 +52,71 @@ export default function AdminProgramDetailPage() {
           <GraduationCap size={22} />
         </span>
         <div className="flex-1">
-          <h2 className="text-lg font-semibold text-slate-900">{program.title}</h2>
+          <div className="flex items-center gap-3">
+            <h2 className="text-lg font-semibold text-slate-900">{program.title}</h2>
+            <span
+              className={`rounded-full px-2.5 py-1 text-[11px] font-semibold ${
+                program.status === "published"
+                  ? "bg-emerald-100 text-emerald-700"
+                  : "bg-amber-100 text-amber-700"
+              }`}
+            >
+              {program.status === "published" ? "Published" : "Draft"}
+            </span>
+          </div>
           <p className="text-sm text-slate-400">
             {sequencedCourses.length} course{sequencedCourses.length === 1 ? "" : "s"} in this learning path
           </p>
         </div>
+        {program.status === "published" ? (
+          <button
+            onClick={() => updateProgram(programId, { status: "draft" })}
+            className="rounded-xl border border-slate-200 px-5 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
+          >
+            Unpublish
+          </button>
+        ) : (
+          <button
+            onClick={() => setConfirmPublish(true)}
+            className="rounded-xl bg-[#12294f] px-5 py-2.5 text-sm font-medium text-white hover:bg-[#0d1f3d]"
+          >
+            Publish
+          </button>
+        )}
       </div>
+
+      {confirmPublish && (
+        <DetailModal
+          title="Publish this program?"
+          subtitle="Once published, this program becomes visible to all learners in the Programs catalogue."
+          onClose={() => setConfirmPublish(false)}
+        >
+          <div className="flex flex-col gap-4">
+            <p className="text-sm text-slate-600">
+              You're about to publish <span className="font-semibold text-slate-900">{program.title}</span> with{" "}
+              {sequencedCourses.length} course{sequencedCourses.length === 1 ? "" : "s"}. Are you sure you want to
+              publish now?
+            </p>
+            <div className="flex justify-end gap-3 border-t border-slate-100 pt-4">
+              <button
+                onClick={() => setConfirmPublish(false)}
+                className="rounded-xl border border-slate-200 px-5 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
+              >
+                Go Back
+              </button>
+              <button
+                onClick={() => {
+                  updateProgram(programId, { status: "published" });
+                  setConfirmPublish(false);
+                }}
+                className="rounded-xl bg-[#12294f] px-5 py-2.5 text-sm font-medium text-white hover:bg-[#0d1f3d]"
+              >
+                Yes, Publish
+              </button>
+            </div>
+          </div>
+        </DetailModal>
+      )}
 
       <div className="rounded-2xl bg-white p-6">
         <h2 className="flex items-center gap-2 text-lg font-semibold text-slate-900">

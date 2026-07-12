@@ -13,7 +13,9 @@ import {
   isAssignmentUnlocked as pureIsAssignmentUnlocked,
   isFinalAssessmentUnlocked as pureIsFinalAssessmentUnlocked,
   courseProgressPercent as pureCourseProgressPercent,
+  type SubmissionFile,
 } from "../data/learning";
+import { gradeSubmissionWithAI } from "../lib/aiGrading";
 import { getCourseById, type AssessmentQuestion } from "../data/courses";
 import { getProgramById, getLivePrograms } from "../data/programs";
 import { useEnrollment } from "./EnrollmentContext";
@@ -57,16 +59,32 @@ export interface ScoredAttempt {
   submittedAt: string;
 }
 
+/** What a learner submits, adapted to the assessment's submission format. */
+export interface SubmissionPayload {
+  text?: string;
+  /** Attached files — name/kind plus an in-session object URL for preview (see SubmissionFile). */
+  files?: SubmissionFile[];
+  /** External-link submissions. */
+  url?: string;
+  /** MCQ answers (selected option index per question). */
+  answers?: (number | null)[];
+}
+
 export interface AssignmentSubmission {
   assignmentId: string;
   courseId: string;
   status: SubmissionStatus;
   submittedAt?: string;
   submissionText?: string; // the learner's submitted answer/work, shown to the trainer when grading
+  submissionFiles?: SubmissionFile[]; // attached file/media uploads (previewable in-session)
+  submissionUrl?: string; // external-link submissions
+  submissionAnswers?: (number | null)[]; // MCQ answers
+  autoScore?: { correct: number; total: number }; // auto-graded result (MCQ)
   aiSuggestedScores?: RubricScore[]; // AI draft; never shown to learner as final
   scores?: RubricScore[]; // ONLY set by finalizeGrade (= trainer-confirmed)
   totalScore?: number;
   maxScore?: number;
+  trainerFeedback?: string; // free-form instructor feedback, set on finalize
   finalizedAt?: string;
   finalizedBy?: "ai-accepted" | "trainer-adjusted" | "admin-override";
   attemptHistory?: ScoredAttempt[]; // prior finalized attempts, for best-of-N grading
@@ -98,12 +116,13 @@ interface LearningProgressContextValue {
   courseProgressPercent: (courseId: string) => number;
 
   submissions: Record<string, AssignmentSubmission>;
-  submitAssignment: (courseId: string, assignmentId: string, note: string) => void;
+  submitAssignment: (courseId: string, assignmentId: string, payload: SubmissionPayload) => void;
   finalizeGrade: (
     courseId: string,
     assignmentId: string,
     scores: RubricScore[],
-    finalizedBy: "ai-accepted" | "trainer-adjusted" | "admin-override"
+    finalizedBy: "ai-accepted" | "trainer-adjusted" | "admin-override",
+    feedback?: string
   ) => void;
   resubmitAssignment: (courseId: string, assignmentId: string) => void;
 
@@ -237,17 +256,44 @@ export function LearningProgressProvider({ children }: { children: ReactNode }) 
     return pureCourseProgressPercent(plan, completedLessonIds[courseId] ?? new Set<string>());
   }
 
-  function submitAssignment(courseId: string, assignmentId: string, note: string) {
+  function submitAssignment(courseId: string, assignmentId: string, payload: SubmissionPayload) {
     recordActivity();
     const key = `${courseId}:${assignmentId}`;
+    const plan = getLearningPlanByCourseId(courseId);
+    const assignment = plan?.assignments.find((a) => a.id === assignmentId);
+    const submittedAt = new Date().toISOString();
+
+    // In-built MCQ assessments are auto-scored on submit — no AI/trainer step.
+    if (assignment?.submissionFormat === "mcq" && assignment.questions) {
+      const questions = assignment.questions;
+      const answers = payload.answers ?? [];
+      const result = recordAssessmentResult(key, questions, answers);
+      setSubmissions((prev) => ({
+        ...prev,
+        [key]: {
+          assignmentId,
+          courseId,
+          status: "graded",
+          submittedAt,
+          submissionAnswers: answers,
+          autoScore: { correct: result.overallScore, total: result.overallTotal },
+          finalizedAt: submittedAt,
+          finalizedBy: "ai-accepted",
+        },
+      }));
+      return;
+    }
+
     setSubmissions((prev) => ({
       ...prev,
       [key]: {
         assignmentId,
         courseId,
         status: "submitted",
-        submittedAt: new Date().toISOString(),
-        submissionText: note.trim() || undefined,
+        submittedAt,
+        submissionText: payload.text?.trim() || undefined,
+        submissionFiles: payload.files?.length ? payload.files : undefined,
+        submissionUrl: payload.url?.trim() || undefined,
       },
     }));
 
@@ -260,21 +306,14 @@ export function LearningProgressProvider({ children }: { children: ReactNode }) 
       );
     }, SUBMIT_TO_GRADING_MS);
 
-    // After a delay, the "AI" produces a DRAFT grade (a Proficient-level baseline per criterion).
-    // This is a suggestion only — the submission stays "ai_suggested" until a trainer finalizes it.
+    // After a delay, the "AI" produces a DRAFT grade — a rubric-aware, per-criterion score
+    // derived deterministically from the submission (see lib/aiGrading). It's a suggestion only:
+    // the submission stays "ai_suggested" until a trainer reviews and finalizes it.
     setTimeout(() => {
       const plan = getLearningPlanByCourseId(courseId);
       const assignment = plan?.assignments.find((a) => a.id === assignmentId);
       if (!assignment) return;
-      const aiSuggestedScores: RubricScore[] = assignment.rubric.map((criterionItem) => {
-        const level = criterionItem.levels[1] ?? criterionItem.levels[0];
-        return {
-          criterionId: criterionItem.id,
-          levelIndex: 1,
-          points: level.points,
-          feedback: level.descriptor,
-        };
-      });
+      const aiSuggestedScores = gradeSubmissionWithAI(assignment.rubric, key).scores;
       setSubmissions((prev) =>
         prev[key]
           ? { ...prev, [key]: { ...prev[key], status: "ai_suggested", aiSuggestedScores } }
@@ -288,7 +327,8 @@ export function LearningProgressProvider({ children }: { children: ReactNode }) 
     courseId: string,
     assignmentId: string,
     scores: RubricScore[],
-    finalizedBy: "ai-accepted" | "trainer-adjusted" | "admin-override"
+    finalizedBy: "ai-accepted" | "trainer-adjusted" | "admin-override",
+    feedback?: string
   ) {
     const key = `${courseId}:${assignmentId}`;
     const plan = getLearningPlanByCourseId(courseId);
@@ -304,13 +344,13 @@ export function LearningProgressProvider({ children }: { children: ReactNode }) 
       maxScore: rawMax,
       submittedAt: existing.submittedAt ?? new Date().toISOString(),
     };
-    // Apply the assignment's own grading policy, falling back to the org-wide default
-    // (e.g. best-of-2 picks the best of this attempt + any prior finalized attempts).
+    // Apply the assignment's own grading policy, falling back to the course's policy and then
+    // the org-wide default (e.g. best-of-2 picks the best of this attempt + any prior attempts).
     const { totalScore, maxScore } = computeFinalScore(
       [...(existing.attemptHistory ?? []), thisAttempt],
       assignment.gradingPolicy,
       assignment.rubric,
-      settings.defaultGradingPolicy
+      getCourseById(courseId)?.gradingPolicy ?? settings.defaultGradingPolicy
     );
 
     setSubmissions((prev) =>
@@ -323,6 +363,7 @@ export function LearningProgressProvider({ children }: { children: ReactNode }) 
               scores,
               totalScore,
               maxScore,
+              trainerFeedback: feedback?.trim() || undefined,
               finalizedAt: new Date().toISOString(),
               finalizedBy,
             },
@@ -367,10 +408,8 @@ export function LearningProgressProvider({ children }: { children: ReactNode }) 
       const plan = getLearningPlanByCourseId(courseId);
       const assignment = plan?.assignments.find((a) => a.id === assignmentId);
       if (!assignment) return;
-      const aiSuggestedScores: RubricScore[] = assignment.rubric.map((criterionItem) => {
-        const level = criterionItem.levels[1] ?? criterionItem.levels[0];
-        return { criterionId: criterionItem.id, levelIndex: 1, points: level.points, feedback: level.descriptor };
-      });
+      // Seed the re-attempt with a distinct suffix so its AI draft differs from the first attempt.
+      const aiSuggestedScores = gradeSubmissionWithAI(assignment.rubric, `${key}:reattempt`).scores;
       setSubmissions((prev) =>
         prev[key] ? { ...prev, [key]: { ...prev[key], status: "ai_suggested", aiSuggestedScores } } : prev
       );

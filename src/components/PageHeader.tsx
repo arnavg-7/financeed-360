@@ -14,8 +14,8 @@ interface PageHeaderProps {
 
 export default function PageHeader({ title, breadcrumbs, welcome }: PageHeaderProps) {
   return (
-    <div className="flex gap-6">
-      <div className="flex flex-1 flex-col justify-center rounded-2xl bg-white px-8 py-6">
+    <div className="flex items-center gap-6 rounded-2xl bg-white px-8 py-6">
+      <div className="flex flex-1 flex-col justify-center">
         {welcome ? (
           <p className="text-xl text-slate-500">
             👋 Welcome back, <span className="font-semibold text-slate-900">{title}</span>
@@ -42,9 +42,7 @@ export default function PageHeader({ title, breadcrumbs, welcome }: PageHeaderPr
           </>
         )}
       </div>
-      <div className="flex w-80 items-center justify-center rounded-2xl bg-white px-6 py-6">
-        <RoleToggle className="w-full" />
-      </div>
+      <RoleToggle className="w-56 shrink-0" />
     </div>
   );
 }

@@ -12,6 +12,7 @@ import { getCourseById } from "../../data/courses";
 import { gradingModeLabel } from "../../data/gradingPolicy";
 import { rosterKey, rosterAssessmentKey } from "../../data/rosterProgress";
 import { initials } from "../../data/roster";
+import { formatOf, submissionFormatShort } from "../../lib/submissionFormat";
 import type { AssignmentType } from "../../data/learning";
 
 const typeIcon: Record<AssignmentType, typeof User> = { individual: User, group: Users, coding: Code };
@@ -110,7 +111,7 @@ export default function TrainerCoursePage() {
           {enrolledLearners.map(({ learner, progress, pending }) => (
             <Link
               key={learner.id}
-              to={`/trainer/courses/${courseId}/learners/${learner.id}`}
+              to={`/trainer/courses/${courseId}/students/${learner.id}`}
               className="flex flex-wrap items-center gap-3 rounded-xl border border-slate-100 p-4 hover:bg-slate-50"
             >
               <span
@@ -189,11 +190,13 @@ export default function TrainerCoursePage() {
                     )}
                   </p>
                   <p className="text-xs text-slate-400">
-                    {a.rubric.length} criteria · {points} pts · {gradingModeLabel[a.gradingPolicy?.mode ?? "average"]}
+                    {formatOf(a) === "mcq"
+                      ? `${a.questions?.length ?? 0} questions · Auto-graded`
+                      : `${a.rubric.length} criteria · ${points} pts · ${gradingModeLabel[a.gradingPolicy?.mode ?? "average"]}`}
                   </p>
                 </div>
-                <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-medium capitalize text-slate-600">
-                  {a.type}
+                <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-medium text-slate-600">
+                  {submissionFormatShort[formatOf(a)]}
                 </span>
               </div>
             );

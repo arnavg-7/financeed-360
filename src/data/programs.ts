@@ -1,9 +1,12 @@
+export type ProgramStatus = "draft" | "published";
+
 export interface Program {
   id: string;
   title: string;
   description: string;
   image: string;
   courseIds: string[];
+  status: ProgramStatus;
 }
 
 export const programs: Program[] = [
@@ -15,6 +18,7 @@ export const programs: Program[] = [
     image:
       "https://images.unsplash.com/photo-1554224155-6726b3ff858f?auto=format&fit=crop&w=1000&q=60",
     courseIds: ["personal-finance", "tax-planning", "cfp-essentials"],
+    status: "published",
   },
   {
     id: "investment-management-professional",
@@ -24,6 +28,7 @@ export const programs: Program[] = [
     image:
       "https://images.unsplash.com/photo-1508385082359-f38ae991e8f2?auto=format&fit=crop&w=1000&q=60",
     courseIds: ["mutual-funds", "stock-market", "corporate-finance"],
+    status: "published",
   },
 ];
 
@@ -37,6 +42,13 @@ export function getProgramById(id: string): Program | undefined {
 
 export function getLivePrograms(): Program[] {
   return Object.values(livePrograms);
+}
+
+/** Published programs that include the given course, so learners can see which program a course belongs to. */
+export function getProgramsForCourse(courseId: string): Program[] {
+  return getLivePrograms().filter(
+    (program) => program.status === "published" && program.courseIds.includes(courseId)
+  );
 }
 
 export function setLivePrograms(next: Record<string, Program>) {

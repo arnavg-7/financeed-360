@@ -19,7 +19,8 @@ import {
   getCompetencyLevelForOutcomeIds,
   competencyLevelStyles,
 } from "../../lib/gamification";
-import { computeSimilarityScore } from "../../lib/integritySignals";
+import { computeSimilarityScore, computeAutoTestPassRate } from "../../lib/integritySignals";
+import { deriveEvaluation, formatOf } from "../../lib/submissionFormat";
 import type { Assignment } from "../../data/learning";
 
 interface DisplaySubmission {
@@ -29,6 +30,8 @@ interface DisplaySubmission {
   totalScore?: number;
   maxScore?: number;
   submissionText?: string;
+  submissionFiles?: { name: string; kind: string }[];
+  submissionUrl?: string;
 }
 
 const statusMeta: Record<string, { label: string; tone: string; Icon: typeof Clock }> = {
@@ -123,6 +126,9 @@ export default function TrainerLearnerDetailPage() {
     (Boolean(activeSubmission.aiSuggestedScores) ||
       (!settings.aiGradingEnabled && activeSubmission.status === "submitted"));
 
+  const activeEvaluation =
+    activeAssignment && deriveEvaluation(formatOf(activeAssignment), settings.aiGradingEnabled);
+
   const gradingTarget: GradingTarget | null =
     canReviewActive && active && activeAssignment && activeSubmission
       ? {
@@ -132,14 +138,25 @@ export default function TrainerLearnerDetailPage() {
           rubric: activeAssignment.rubric,
           aiSuggestedScores: activeSubmission.aiSuggestedScores ?? [],
           submissionText: activeSubmission.submissionText,
-          similarityScore: computeSimilarityScore(`${learner.id}:${active.courseId}:${active.assignmentId}`),
+          submissionFormat: formatOf(activeAssignment),
+          submissionFiles: activeSubmission.submissionFiles,
+          submissionUrl: activeSubmission.submissionUrl,
+          gradingSeed: isLive
+            ? `${active.courseId}:${active.assignmentId}`
+            : `${learner.id}:${active.courseId}:${active.assignmentId}`,
+          similarityScore: activeEvaluation?.showsPlagiarism
+            ? computeSimilarityScore(`${learner.id}:${active.courseId}:${active.assignmentId}`)
+            : undefined,
+          autoTestPassRate: activeEvaluation?.showsAutoTests
+            ? computeAutoTestPassRate(`${learner.id}:${active.courseId}:${active.assignmentId}`)
+            : undefined,
         }
       : null;
 
-  function handleFinalize(scores: RubricScore[], finalizedBy: "ai-accepted" | "trainer-adjusted") {
+  function handleFinalize(scores: RubricScore[], finalizedBy: "ai-accepted" | "trainer-adjusted", feedback: string) {
     if (!active) return;
-    if (isLive) finalizeGrade(active.courseId, active.assignmentId, scores, finalizedBy);
-    else finalizeRosterGrade(learner!.id, active.courseId, active.assignmentId, scores, finalizedBy);
+    if (isLive) finalizeGrade(active.courseId, active.assignmentId, scores, finalizedBy, feedback);
+    else finalizeRosterGrade(learner!.id, active.courseId, active.assignmentId, scores, finalizedBy, feedback);
     setActive(null);
   }
 

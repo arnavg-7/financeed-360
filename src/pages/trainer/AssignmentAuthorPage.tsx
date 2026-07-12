@@ -6,11 +6,27 @@ import PageHeader from "../../components/PageHeader";
 import RubricBuilder, { type RubricDraftRow } from "../../components/trainer/RubricBuilder";
 import RubricTemplatePicker from "../../components/admin/RubricTemplatePicker";
 import GradingPolicyEditor from "../../components/trainer/GradingPolicyEditor";
+import AssessmentQuestionBuilder, {
+  makeEmptyQuestionRow,
+  type QuestionDraftRow,
+} from "../../components/trainer/AssessmentQuestionBuilder";
 import { useCourseContent } from "../../context/CourseContentContext";
+import { useAdminSettings } from "../../context/AdminSettingsContext";
 import { getCourseById } from "../../data/courses";
 import { getLiveOutcomes } from "../../data/outcomes";
-import { makeRubricCriterion, type AssignmentType, type Assignment } from "../../data/learning";
+import {
+  makeRubricCriterion,
+  type AssignmentType,
+  type Assignment,
+  type SubmissionFormat,
+} from "../../data/learning";
 import type { GradingPolicy } from "../../data/gradingPolicy";
+import {
+  submissionFormatLabel,
+  submissionFormatIcon,
+  evaluationMethodLabel,
+  deriveEvaluation,
+} from "../../lib/submissionFormat";
 
 const TYPE_OPTIONS: { value: AssignmentType; label: string; Icon: typeof User }[] = [
   { value: "individual", label: "Individual", Icon: User },
@@ -18,10 +34,13 @@ const TYPE_OPTIONS: { value: AssignmentType; label: string; Icon: typeof User }[
   { value: "coding", label: "Coding", Icon: Code },
 ];
 
+const SUBMISSION_FORMATS = Object.keys(submissionFormatLabel) as SubmissionFormat[];
+
 export default function AssignmentAuthorPage() {
   const { courseId } = useParams();
   const navigate = useNavigate();
   const { getPlan, addAssignment } = useCourseContent();
+  const { settings } = useAdminSettings();
 
   const course = courseId ? getCourseById(courseId) : undefined;
   const plan = courseId ? getPlan(courseId) : undefined;
@@ -29,17 +48,26 @@ export default function AssignmentAuthorPage() {
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [type, setType] = useState<AssignmentType>("individual");
+  const [submissionFormat, setSubmissionFormat] = useState<SubmissionFormat>("written");
+  const [allowedFileKinds, setAllowedFileKinds] = useState("PDF, DOCX");
   const [releaseAfterModuleId, setReleaseAfterModuleId] = useState<string>("");
   const [outcomeIds, setOutcomeIds] = useState<string[]>([]);
   const [rubricRows, setRubricRows] = useState<RubricDraftRow[]>([
     { id: `crit-${Date.now()}`, name: "", description: "", maxPoints: 20 },
   ]);
+  const [questionRows, setQuestionRows] = useState<QuestionDraftRow[]>([makeEmptyQuestionRow()]);
   const [policy, setPolicy] = useState<GradingPolicy>({ mode: "average" });
 
-  const canSave = useMemo(
-    () => title.trim().length > 0 && rubricRows.some((r) => r.name.trim().length > 0),
-    [title, rubricRows]
-  );
+  const evaluation = deriveEvaluation(submissionFormat, settings.aiGradingEnabled);
+  const isMcq = submissionFormat === "mcq";
+
+  const canSave = useMemo(() => {
+    if (title.trim().length === 0) return false;
+    if (isMcq) {
+      return questionRows.some((q) => q.question.trim() && q.options.every((o) => o.trim()));
+    }
+    return rubricRows.some((r) => r.name.trim().length > 0);
+  }, [title, isMcq, questionRows, rubricRows]);
 
   if (!course || !plan || !courseId) {
     return <Navigate to="/trainer/courses" replace />;
@@ -54,15 +82,32 @@ export default function AssignmentAuthorPage() {
       id: `${courseId}-authored-${Date.now()}`,
       title: title.trim(),
       description: description.trim(),
-      type,
+      type: submissionFormat === "coding" ? "coding" : type,
+      submissionFormat,
       releaseAfterModuleId: releaseAfterModuleId || null,
       outcomeIds,
-      rubric: rubricRows
-        .filter((r) => r.name.trim())
-        .map((r) => makeRubricCriterion(r.id, r.name.trim(), r.description.trim(), Number(r.maxPoints) || 1)),
-      gradingPolicy: policy,
+      rubric: isMcq
+        ? []
+        : rubricRows
+            .filter((r) => r.name.trim())
+            .map((r) => makeRubricCriterion(r.id, r.name.trim(), r.description.trim(), Number(r.maxPoints) || 1)),
       authored: true,
-      ...(type === "group" ? { groupSize: 3 } : {}),
+      ...(isMcq
+        ? {
+            questions: questionRows
+              .filter((q) => q.question.trim())
+              .map((q) => ({
+                question: q.question.trim(),
+                options: q.options,
+                correctIndex: q.correctIndex,
+                outcomeIds: q.outcomeIds,
+              })),
+          }
+        : { gradingPolicy: policy }),
+      ...(evaluation.isFile
+        ? { allowedFileKinds: allowedFileKinds.split(",").map((k) => k.trim().toUpperCase()).filter(Boolean) }
+        : {}),
+      ...(type === "group" && !isMcq ? { groupSize: 3 } : {}),
     };
     addAssignment(courseId!, assignment);
     navigate(`/trainer/courses/${courseId}`);
@@ -142,6 +187,44 @@ export default function AssignmentAuthorPage() {
         </div>
 
         <div>
+          <label className="mb-1.5 block text-sm font-medium text-slate-800">Submission format</label>
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
+            {SUBMISSION_FORMATS.map((f) => {
+              const Icon = submissionFormatIcon[f];
+              const active = submissionFormat === f;
+              return (
+                <button
+                  key={f}
+                  onClick={() => setSubmissionFormat(f)}
+                  className={`flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-medium transition-colors ${
+                    active ? "border-[#12294f] bg-[#12294f] text-white" : "border-slate-200 text-slate-600 hover:bg-slate-50"
+                  }`}
+                >
+                  <Icon size={14} />
+                  {submissionFormatLabel[f]}
+                </button>
+              );
+            })}
+          </div>
+          <p className="mt-2 text-xs text-slate-400">
+            Evaluation: <span className="font-medium text-slate-500">{evaluationMethodLabel[evaluation.evaluationMethod]}</span>
+            {evaluation.showsPlagiarism && " · similarity checked"}
+            {evaluation.showsAutoTests && " · automated tests"}
+          </p>
+          {evaluation.isFile && (
+            <div className="mt-3">
+              <label className="mb-1.5 block text-xs font-medium text-slate-600">Accepted file types</label>
+              <input
+                value={allowedFileKinds}
+                onChange={(e) => setAllowedFileKinds(e.target.value)}
+                placeholder="PDF, DOCX, ZIP"
+                className="w-full rounded-xl border border-slate-200 px-4 py-2.5 text-sm text-slate-700 outline-none focus:border-slate-400"
+              />
+            </div>
+          )}
+        </div>
+
+        <div>
           <label className="mb-1.5 block text-sm font-medium text-slate-800">Learning Outcomes</label>
           <div className="flex flex-wrap gap-2">
             {getLiveOutcomes().map((o) => {
@@ -161,16 +244,27 @@ export default function AssignmentAuthorPage() {
           </div>
         </div>
 
-        <div className="border-t border-slate-100 pt-6">
-          <div className="mb-3">
-            <RubricTemplatePicker onApply={setRubricRows} />
+        {isMcq ? (
+          <div className="border-t border-slate-100 pt-6">
+            <p className="mb-3 text-sm text-slate-500">
+              This is an auto-graded quiz — no rubric is needed. Learners are scored automatically on submit.
+            </p>
+            <AssessmentQuestionBuilder rows={questionRows} onChange={setQuestionRows} />
           </div>
-          <RubricBuilder rows={rubricRows} onChange={setRubricRows} />
-        </div>
+        ) : (
+          <>
+            <div className="border-t border-slate-100 pt-6">
+              <div className="mb-3">
+                <RubricTemplatePicker onApply={setRubricRows} />
+              </div>
+              <RubricBuilder rows={rubricRows} onChange={setRubricRows} />
+            </div>
 
-        <div className="border-t border-slate-100 pt-6">
-          <GradingPolicyEditor policy={policy} onChange={setPolicy} rubricRows={rubricRows} />
-        </div>
+            <div className="border-t border-slate-100 pt-6">
+              <GradingPolicyEditor policy={policy} onChange={setPolicy} rubricRows={rubricRows} />
+            </div>
+          </>
+        )}
 
         <div className="flex justify-end gap-3 border-t border-slate-100 pt-6">
           <button

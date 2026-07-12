@@ -1,5 +1,7 @@
-import { getLearningPlanByCourseId, type RubricCriterion } from "./learning";
+import { getLearningPlanByCourseId, type RubricCriterion, type SubmissionFile } from "./learning";
 import { getCourseAssessmentQuestions } from "./courses";
+import { gradeSubmissionWithAI } from "../lib/aiGrading";
+import { SAMPLE_PDF_DATA_URL, SAMPLE_SCAN_DATA_URL } from "./sampleSubmissions";
 import type { RubricScore } from "../context/LearningProgressContext";
 
 /**
@@ -15,10 +17,12 @@ export interface RosterSubmission {
   status: RosterSubmissionStatus;
   submittedAt: string;
   submissionText: string;
+  submissionFiles?: SubmissionFile[];
   aiSuggestedScores?: RubricScore[];
   scores?: RubricScore[];
   totalScore?: number;
   maxScore?: number;
+  trainerFeedback?: string;
   finalizedBy?: "ai-accepted" | "trainer-adjusted" | "admin-override";
 }
 
@@ -39,8 +43,9 @@ function scoresAtLevels(rubric: RubricCriterion[], levelIndexPerCriterion: numbe
   });
 }
 
-function aiBaseline(rubric: RubricCriterion[]): RubricScore[] {
-  return scoresAtLevels(rubric, rubric.map(() => 1)); // Proficient baseline
+/** The rubric-aware AI draft for a mock submission — varied per learner via the submission key. */
+function aiDraft(rubric: RubricCriterion[], spec: SeedSpec): RubricScore[] {
+  return gradeSubmissionWithAI(rubric, rosterKey(spec.learnerId, spec.courseId, spec.assignmentId)).scores;
 }
 
 function sum(scores: RubricScore[]): number {
@@ -60,6 +65,8 @@ interface SeedSpec {
   /** For graded rows: level index per criterion. */
   levels?: number[];
   finalizedBy?: "ai-adjusted" | "trainer-adjusted" | "ai-accepted";
+  /** Previewable file uploads for file/image/video-format assignments. */
+  files?: SubmissionFile[];
 }
 
 // Pending (ai_suggested) rows populate the grading queue; graded rows feed analytics distributions.
@@ -79,6 +86,24 @@ const specs: SeedSpec[] = [
   // cfp-essentials group assignment (a2)
   { learnerId: "priya-nair", courseId: "cfp-essentials", assignmentId: "cfp-essentials-a2", status: "ai_suggested", daysAgo: 1 },
   { learnerId: "nadia-hassan", courseId: "cfp-essentials", assignmentId: "cfp-essentials-a2", status: "graded", daysAgo: 4, levels: [1, 0, 1], finalizedBy: "trainer-adjusted" },
+
+  // corporate-finance file-upload assignment (a1) — real previewable submissions (PDF + scanned image)
+  {
+    learnerId: "priya-nair",
+    courseId: "corporate-finance",
+    assignmentId: "corporate-finance-a1",
+    status: "ai_suggested",
+    daysAgo: 1,
+    files: [{ name: "capital-investment-appraisal.pdf", kind: "PDF", url: SAMPLE_PDF_DATA_URL }],
+  },
+  {
+    learnerId: "tom-becker",
+    courseId: "corporate-finance",
+    assignmentId: "corporate-finance-a1",
+    status: "ai_suggested",
+    daysAgo: 2,
+    files: [{ name: "scanned-worksheet.png", kind: "PNG", url: SAMPLE_SCAN_DATA_URL }],
+  },
 
   // stock-market individual assignment (a1)
   { learnerId: "elena-ruiz", courseId: "stock-market", assignmentId: "stock-market-a1", status: "ai_suggested", daysAgo: 1 },
@@ -103,11 +128,12 @@ function buildSubmission(spec: SeedSpec): RosterSubmission {
       `My key recommendations weigh the trade-offs between risk and return, and I've noted the assumptions behind each figure. ` +
       `I'd welcome feedback on whether the prioritisation matches what you'd expect for this scenario.`,
   };
+  if (spec.files) base.submissionFiles = spec.files;
   if (spec.status === "ai_suggested") {
-    base.aiSuggestedScores = aiBaseline(rubric);
+    base.aiSuggestedScores = aiDraft(rubric, spec);
   } else if (spec.status === "graded") {
     const scores = scoresAtLevels(rubric, spec.levels ?? rubric.map(() => 1));
-    base.aiSuggestedScores = aiBaseline(rubric);
+    base.aiSuggestedScores = aiDraft(rubric, spec);
     base.scores = scores;
     base.totalScore = sum(scores);
     base.maxScore = maxOf(rubric);

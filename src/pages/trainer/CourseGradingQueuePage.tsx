@@ -8,9 +8,11 @@ import GradingPanel, { type GradingTarget } from "../../components/trainer/Gradi
 import { useTrainerGradingItems, type GradingQueueItem } from "../../hooks/useTrainerGradingItems";
 import { useLearningProgress, type RubricScore } from "../../context/LearningProgressContext";
 import { useTrainer } from "../../context/TrainerContext";
+import { useAdminSettings } from "../../context/AdminSettingsContext";
 import { getCourseById } from "../../data/courses";
 import { initials } from "../../data/roster";
 import { computeSimilarityScore, computeAutoTestPassRate } from "../../lib/integritySignals";
+import { deriveEvaluation, submissionFormatShort } from "../../lib/submissionFormat";
 import type { AssignmentType } from "../../data/learning";
 
 const typeIcon: Record<AssignmentType, typeof User> = { individual: User, group: Users, coding: Code };
@@ -30,6 +32,7 @@ export default function CourseGradingQueuePage() {
   const allItems = useTrainerGradingItems();
   const { finalizeGrade } = useLearningProgress();
   const { finalizeRosterGrade } = useTrainer();
+  const { settings } = useAdminSettings();
   const [active, setActive] = useState<ActiveTarget | null>(null);
 
   const course = courseId ? getCourseById(courseId) : undefined;
@@ -56,9 +59,14 @@ export default function CourseGradingQueuePage() {
     return <Navigate to="/trainer/grading" replace />;
   }
 
-  function finalizeOne(item: GradingQueueItem, scores: RubricScore[], finalizedBy: "ai-accepted" | "trainer-adjusted") {
-    if (item.isLive) finalizeGrade(item.courseId, item.assignmentId, scores, finalizedBy);
-    else finalizeRosterGrade(item.learnerId, item.courseId, item.assignmentId, scores, finalizedBy);
+  function finalizeOne(
+    item: GradingQueueItem,
+    scores: RubricScore[],
+    finalizedBy: "ai-accepted" | "trainer-adjusted",
+    feedback = ""
+  ) {
+    if (item.isLive) finalizeGrade(item.courseId, item.assignmentId, scores, finalizedBy, feedback);
+    else finalizeRosterGrade(item.learnerId, item.courseId, item.assignmentId, scores, finalizedBy, feedback);
   }
 
   function aiGradeOne(item: GradingQueueItem) {
@@ -88,6 +96,7 @@ export default function CourseGradingQueuePage() {
     if (!active) return null;
     if (active.mode === "single") {
       const item = active.item;
+      const evaluation = deriveEvaluation(item.submissionFormat, settings.aiGradingEnabled);
       return {
         learnerName: item.learnerName,
         courseTitle: item.courseTitle,
@@ -95,28 +104,43 @@ export default function CourseGradingQueuePage() {
         rubric: item.rubric,
         aiSuggestedScores: item.aiSuggestedScores,
         submissionText: item.submissionText,
-        similarityScore: computeSimilarityScore(item.key),
-        autoTestPassRate: item.assignmentType === "coding" ? computeAutoTestPassRate(item.key) : undefined,
+        submissionFormat: item.submissionFormat,
+        submissionFiles: item.submissionFiles,
+        submissionUrl: item.submissionUrl,
+        gradingSeed: item.isLive
+          ? `${item.courseId}:${item.assignmentId}`
+          : `${item.learnerId}:${item.courseId}:${item.assignmentId}`,
+        similarityScore: evaluation.showsPlagiarism ? computeSimilarityScore(item.key) : undefined,
+        autoTestPassRate: evaluation.showsAutoTests ? computeAutoTestPassRate(item.key) : undefined,
       };
     }
     const cluster = active.cluster;
     const first = cluster.members[0];
+    const evaluation = deriveEvaluation(first.submissionFormat, settings.aiGradingEnabled);
     return {
       learnerName: `${cluster.members.length} team members`,
       courseTitle: course.title,
       assignmentTitle: cluster.assignmentTitle,
       rubric: first.rubric,
       aiSuggestedScores: groupHasAi(cluster) ? first.aiSuggestedScores : [],
+      submissionText: first.submissionText,
+      submissionFormat: first.submissionFormat,
+      submissionFiles: first.submissionFiles,
+      submissionUrl: first.submissionUrl,
+      gradingSeed: first.isLive
+        ? `${first.courseId}:${first.assignmentId}`
+        : `${first.learnerId}:${first.courseId}:${first.assignmentId}`,
+      autoTestPassRate: evaluation.showsAutoTests ? computeAutoTestPassRate(first.key) : undefined,
       groupMemberNames: cluster.members.map((m) => m.learnerName),
     };
   })();
 
-  function handleFinalize(scores: RubricScore[], finalizedBy: "ai-accepted" | "trainer-adjusted") {
+  function handleFinalize(scores: RubricScore[], finalizedBy: "ai-accepted" | "trainer-adjusted", feedback: string) {
     if (!active) return;
     if (active.mode === "single") {
-      finalizeOne(active.item, scores, finalizedBy);
+      finalizeOne(active.item, scores, finalizedBy, feedback);
     } else {
-      active.cluster.members.forEach((m) => finalizeOne(m, scores, finalizedBy));
+      active.cluster.members.forEach((m) => finalizeOne(m, scores, finalizedBy, feedback));
     }
     setActive(null);
   }
@@ -269,6 +293,9 @@ export default function CourseGradingQueuePage() {
                         <p className="flex items-center gap-1.5 text-xs text-slate-400">
                           <TypeIcon size={11} />
                           {item.assignmentTitle}
+                          <span className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-500">
+                            {submissionFormatShort[item.submissionFormat]}
+                          </span>
                         </p>
                       </div>
                       {hasAi ? (

@@ -1,10 +1,13 @@
 import { Link } from "react-router-dom";
-import { BookOpen, ClipboardList, GraduationCap, FileBadge, ArrowRight } from "lucide-react";
+import { BookOpen, ClipboardList, FileBadge, ArrowRight, Layers } from "lucide-react";
 import type { CourseDetail } from "../data/courses";
+import { getProgramsForCourse } from "../data/programs";
+import { getLearningPlanByCourseId, totalLessonCount } from "../data/learning";
 import { useEnrollment } from "../context/EnrollmentContext";
 import { useLearningProgress } from "../context/LearningProgressContext";
 import { enrollmentStatusLabel } from "../lib/statusLabels";
 import { getCourseCompetencyLevel, getCourseBadgeIds, competencyLevelStyles } from "../lib/gamification";
+import { deliveryFormatLabel, deliveryFormatIcon, deliveryFormatTone } from "../lib/deliveryFormat";
 import BadgeIconStrip from "./BadgeIconStrip";
 
 const CTA_LABEL: Record<string, string> = {
@@ -28,6 +31,12 @@ export default function CourseCard({ course }: { course: CourseDetail }) {
     ? getCourseBadgeIds(course.id, { status, submissions, assessmentResults, outcomeAchievement: outcomeAchievement() })
     : [];
 
+  const coursePrograms = getProgramsForCourse(course.id);
+  const plan = getLearningPlanByCourseId(course.id);
+  const lessonCount = plan ? totalLessonCount(plan) : course.lessons;
+  const assessmentCount = plan ? plan.assignments.length + 1 : 1; // +1 for the final assessment
+  const DeliveryIcon = deliveryFormatIcon[course.deliveryFormat];
+
   return (
     <div className="flex flex-1 flex-col overflow-hidden rounded-2xl border border-slate-100 bg-white">
       <Link to={`/courses/${course.id}`} className="relative block h-44 w-full">
@@ -44,6 +53,12 @@ export default function CourseCard({ course }: { course: CourseDetail }) {
             {course.credits} credits
           </span>
         )}
+        <span
+          className={`absolute bottom-3 left-3 inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium ${deliveryFormatTone[course.deliveryFormat]}`}
+        >
+          <DeliveryIcon size={13} />
+          {deliveryFormatLabel[course.deliveryFormat]}
+        </span>
       </Link>
 
       <div className="flex flex-1 flex-col p-5">
@@ -52,6 +67,21 @@ export default function CourseCard({ course }: { course: CourseDetail }) {
             {course.title}
           </h3>
         </Link>
+
+        {coursePrograms.length > 0 && (
+          <div className="mt-2 flex flex-wrap gap-1.5">
+            {coursePrograms.map((program) => (
+              <Link
+                key={program.id}
+                to={`/programs/${program.id}`}
+                className="inline-flex items-center gap-1.5 rounded-full bg-indigo-50 px-2.5 py-1 text-xs font-medium text-indigo-600 hover:bg-indigo-100"
+              >
+                <Layers size={12} />
+                {program.title}
+              </Link>
+            ))}
+          </div>
+        )}
 
         {status ? (
           <>
@@ -87,10 +117,9 @@ export default function CourseCard({ course }: { course: CourseDetail }) {
         ) : (
           <>
             <div className="mt-4 flex flex-wrap gap-2">
-              <Pill icon={<BookOpen size={13} />} label={`Lessons: ${course.lessons}`} tone="green" />
-              <Pill icon={<ClipboardList size={13} />} label={`Mock Assessments: ${course.mockAssessments}`} tone="violet" />
-              <Pill icon={<GraduationCap size={13} />} label={`Graded Assessments: ${course.gradedAssessments}`} tone="slate" />
-              <Pill icon={<FileBadge size={13} />} label={`Certification: ${course.certification}`} tone="amber" />
+              <Pill icon={<BookOpen size={13} />} label={`${lessonCount} lessons`} tone="green" />
+              <Pill icon={<ClipboardList size={13} />} label={`${assessmentCount} assessments`} tone="violet" />
+              <Pill icon={<FileBadge size={13} />} label={course.certificateEarned} tone="amber" />
             </div>
 
             <div className="mt-5 flex items-center justify-between">
