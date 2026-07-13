@@ -4,10 +4,15 @@ import type { AssessmentQuestion } from "./courses";
 
 export type LessonType = "video" | "reading" | "interactive" | "live";
 
-/** An attached media/document resource. No backend exists, so only the file name is retained. */
+/**
+ * An attached media/document resource. No backend exists, so an uploaded file retains only its
+ * name; a `url` is present when the resource is an external/streaming link instead of an upload.
+ */
 export interface LessonResource {
   name: string;
   kind: LessonType;
+  /** External/streaming link (e.g. a video URL) — set when the resource is a link, not an upload. */
+  url?: string;
 }
 
 /**

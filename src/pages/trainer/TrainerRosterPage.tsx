@@ -1,4 +1,6 @@
+import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
+import { Search } from "lucide-react";
 import Shell from "../../components/Shell";
 import PageHeader from "../../components/PageHeader";
 import GroupingPanel from "../../components/trainer/GroupingPanel";
@@ -9,12 +11,30 @@ import type { GroupableLearner } from "../../lib/grouping";
 
 export default function TrainerRosterPage() {
   const { roster, rosterProgressPercent } = useTrainer();
+  const [query, setQuery] = useState("");
+  const [courseFilter, setCourseFilter] = useState("all");
 
   const avgFor = (id: string) => {
     const p = rosterProgressPercent[id] ?? {};
     const vals = Object.values(p);
     return vals.length > 0 ? Math.round(vals.reduce((s, x) => s + x, 0) / vals.length) : 0;
   };
+
+  // Courses that actually appear in the roster — powers the course filter dropdown.
+  const courseOptions = useMemo(() => {
+    const ids = new Set<string>();
+    roster.forEach((l) => l.enrolledCourseIds.forEach((c) => ids.add(c)));
+    return Array.from(ids).map((id) => ({ id, title: getCourseById(id)?.title ?? id }));
+  }, [roster]);
+
+  const filteredRoster = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return roster.filter((l) => {
+      const matchesQuery = !q || l.name.toLowerCase().includes(q) || l.email.toLowerCase().includes(q);
+      const matchesCourse = courseFilter === "all" || l.enrolledCourseIds.includes(courseFilter);
+      return matchesQuery && matchesCourse;
+    });
+  }, [roster, query, courseFilter]);
 
   const groupableLearners: GroupableLearner[] = roster.map((l) => ({
     id: l.id,
@@ -27,9 +47,40 @@ export default function TrainerRosterPage() {
     <Shell>
       <PageHeader title="Learners" breadcrumbs={[{ label: "Trainer", to: "/trainer" }, { label: "Learners" }]} />
       <div className="flex flex-1 flex-col rounded-2xl bg-white p-6">
-        <h2 className="text-lg font-semibold text-slate-900">Roster ({roster.length})</h2>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 className="text-lg font-semibold text-slate-900">
+            Roster ({filteredRoster.length}
+            {filteredRoster.length !== roster.length ? ` of ${roster.length}` : ""})
+          </h2>
+          <div className="flex flex-wrap items-center gap-3">
+            <div className="flex items-center gap-2 rounded-xl border border-slate-200 px-3 py-2">
+              <Search size={16} className="text-slate-400" />
+              <input
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder="Search by name or email"
+                className="w-48 text-sm text-slate-700 outline-none placeholder:text-slate-400"
+              />
+            </div>
+            <select
+              value={courseFilter}
+              onChange={(e) => setCourseFilter(e.target.value)}
+              className="rounded-xl border border-slate-200 px-3 py-2 text-sm text-slate-700 outline-none focus:border-slate-400"
+            >
+              <option value="all">All courses</option>
+              {courseOptions.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.title}
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
         <div className="mt-4 flex flex-col gap-2">
-          {roster.map((learner) => {
+          {filteredRoster.length === 0 && (
+            <p className="py-8 text-center text-sm text-slate-400">No learners match your search.</p>
+          )}
+          {filteredRoster.map((learner) => {
             const progress = rosterProgressPercent[learner.id] ?? {};
             const avg =
               Object.values(progress).length > 0

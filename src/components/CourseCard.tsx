@@ -122,7 +122,7 @@ export default function CourseCard({ course }: { course: CourseDetail }) {
               <Pill icon={<FileBadge size={13} />} label={course.certificateEarned} tone="amber" />
             </div>
 
-            <div className="mt-5 flex items-center justify-between">
+            <div className="mt-auto flex items-center justify-between pt-5">
               <span className="text-base font-semibold text-slate-900">{course.price}</span>
               <Link
                 to={`/courses/${course.id}`}

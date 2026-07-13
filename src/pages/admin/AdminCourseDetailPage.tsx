@@ -1,9 +1,10 @@
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { useParams, Navigate } from "react-router-dom";
-import { Plus, Pencil, BookOpen, Clock, Upload, Paperclip, Video, FileText, MousePointerClick, Radio, X } from "lucide-react";
+import { Plus, Pencil, BookOpen, Clock, Paperclip } from "lucide-react";
 import Shell from "../../components/Shell";
 import PageHeader from "../../components/PageHeader";
 import DetailModal from "../../components/DetailModal";
+import LessonResourceInput from "../../components/LessonResourceInput";
 import { useCourseContent } from "../../context/CourseContentContext";
 import { useAdminSettings } from "../../context/AdminSettingsContext";
 import { getLiveOutcomes } from "../../data/outcomes";
@@ -33,22 +34,16 @@ interface CourseMetaDraft {
   assessmentAvailable: string;
 }
 
-/** Type-adaptive upload config. No backend, so we only capture the chosen file's name. */
-const RESOURCE_CONFIG: Record<LessonType, { label: string; hint: string; accept: string; Icon: typeof Video }> = {
-  video: { label: "Upload video", hint: "MP4, MOV or a streaming link file", accept: "video/*", Icon: Video },
-  reading: { label: "Upload document", hint: "PDF, DOC or DOCX", accept: ".pdf,.doc,.docx,.txt", Icon: FileText },
-  interactive: { label: "Upload resource", hint: "Any interactive package or file", accept: "*", Icon: MousePointerClick },
-  live: { label: "Attach session material", hint: "Slides, agenda, or a meeting link file", accept: "*", Icon: Radio },
-};
-
 export default function AdminCourseDetailPage() {
   const { courseId } = useParams();
-  const { courses, updateCourseMeta, getPlan, addModule, addLesson } = useCourseContent();
+  const { courses, updateCourseMeta, getPlan, addModule, updateModule, addLesson, updateLesson } = useCourseContent();
   const { settings } = useAdminSettings();
 
   const [metaDraft, setMetaDraft] = useState<CourseMetaDraft | null>(null);
   const [addingModule, setAddingModule] = useState(false);
+  const [editingModule, setEditingModule] = useState<Module | null>(null);
   const [addingLessonTo, setAddingLessonTo] = useState<string | null>(null);
+  const [editingLesson, setEditingLesson] = useState<{ moduleId: string; lesson: Lesson } | null>(null);
 
   const [moduleTitle, setModuleTitle] = useState("");
   const [moduleDuration, setModuleDuration] = useState("01h 00m");
@@ -59,7 +54,6 @@ export default function AdminCourseDetailPage() {
   const [lessonSummary, setLessonSummary] = useState("");
   const [lessonOutcomeIds, setLessonOutcomeIds] = useState<string[]>([]);
   const [lessonResource, setLessonResource] = useState<LessonResource | null>(null);
-  const fileInputRef = useRef<HTMLInputElement>(null);
 
   const course = courseId ? courses[courseId] : undefined;
   const plan = courseId ? getPlan(courseId) : undefined;
@@ -113,24 +107,75 @@ export default function AdminCourseDetailPage() {
     setMetaDraft(null);
   }
 
-  function saveModule() {
-    if (!moduleTitle.trim()) return;
-    const module: Module = {
-      id: `${courseId}-m-${Date.now()}`,
-      title: moduleTitle.trim(),
-      duration: moduleDuration.trim() || "01h 00m",
-      lessons: [],
-    };
-    addModule(courseId!, module);
+  function openAddModule() {
+    setEditingModule(null);
+    setModuleTitle("");
+    setModuleDuration("01h 00m");
+    setAddingModule(true);
+  }
+
+  function openEditModule(module: Module) {
     setAddingModule(false);
+    setModuleTitle(module.title);
+    setModuleDuration(module.duration);
+    setEditingModule(module);
+  }
+
+  function closeModuleModal() {
+    setAddingModule(false);
+    setEditingModule(null);
     setModuleTitle("");
     setModuleDuration("01h 00m");
   }
 
+  function saveModule() {
+    if (!moduleTitle.trim()) return;
+    const title = moduleTitle.trim();
+    const duration = moduleDuration.trim() || "01h 00m";
+    if (editingModule) {
+      updateModule(courseId!, { ...editingModule, title, duration });
+    } else {
+      addModule(courseId!, { id: `${courseId}-m-${Date.now()}`, title, duration, lessons: [] });
+    }
+    closeModuleModal();
+  }
+
+  function openAddLesson(moduleId: string) {
+    setEditingLesson(null);
+    setLessonTitle("");
+    setLessonType("video");
+    setLessonDuration(""); // video duration is auto-detected on upload
+    setLessonSummary("");
+    setLessonOutcomeIds([]);
+    setLessonResource(null);
+    setAddingLessonTo(moduleId);
+  }
+
+  function openEditLesson(moduleId: string, lesson: Lesson) {
+    setAddingLessonTo(null);
+    setLessonTitle(lesson.title);
+    setLessonType(lesson.type);
+    setLessonDuration(lesson.duration);
+    setLessonSummary(lesson.summary);
+    setLessonOutcomeIds(lesson.outcomeIds);
+    setLessonResource(lesson.resource ?? null);
+    setEditingLesson({ moduleId, lesson });
+  }
+
+  function closeLessonModal() {
+    setAddingLessonTo(null);
+    setEditingLesson(null);
+    setLessonTitle("");
+    setLessonSummary("");
+    setLessonOutcomeIds([]);
+    setLessonResource(null);
+  }
+
   function saveLesson() {
-    if (!lessonTitle.trim() || !addingLessonTo) return;
+    const moduleId = editingLesson?.moduleId ?? addingLessonTo;
+    if (!lessonTitle.trim() || !moduleId) return;
     const lesson: Lesson = {
-      id: `${addingLessonTo}-l-${Date.now()}`,
+      id: editingLesson ? editingLesson.lesson.id : `${moduleId}-l-${Date.now()}`,
       title: lessonTitle.trim(),
       type: lessonType,
       duration: lessonDuration.trim() || "20m",
@@ -138,19 +183,12 @@ export default function AdminCourseDetailPage() {
       outcomeIds: lessonOutcomeIds,
       ...(lessonResource ? { resource: lessonResource } : {}),
     };
-    addLesson(courseId!, addingLessonTo, lesson);
-    setAddingLessonTo(null);
-    setLessonTitle("");
-    setLessonSummary("");
-    setLessonOutcomeIds([]);
-    setLessonResource(null);
-  }
-
-  function onResourcePicked(e: React.ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0];
-    if (file) setLessonResource({ name: file.name, kind: lessonType });
-    // Reset the input so re-picking the same file still fires onChange.
-    e.target.value = "";
+    if (editingLesson) {
+      updateLesson(courseId!, moduleId, lesson);
+    } else {
+      addLesson(courseId!, moduleId, lesson);
+    }
+    closeLessonModal();
   }
 
   function toggleLessonOutcome(id: string) {
@@ -269,7 +307,7 @@ export default function AdminCourseDetailPage() {
         <div className="flex items-center justify-between">
           <h2 className="text-lg font-semibold text-slate-900">Modules &amp; Lessons</h2>
           <button
-            onClick={() => setAddingModule(true)}
+            onClick={openAddModule}
             className="flex items-center gap-1.5 rounded-xl bg-[#12294f] px-4 py-2.5 text-sm font-medium text-white hover:bg-[#0d1f3d]"
           >
             <Plus size={15} />
@@ -291,7 +329,14 @@ export default function AdminCourseDetailPage() {
                     {module.duration}
                   </span>
                   <button
-                    onClick={() => setAddingLessonTo(module.id)}
+                    onClick={() => openEditModule(module)}
+                    className="flex items-center gap-1 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                  >
+                    <Pencil size={12} />
+                    Edit
+                  </button>
+                  <button
+                    onClick={() => openAddLesson(module.id)}
                     className="flex items-center gap-1 rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
                   >
                     <Plus size={12} />
@@ -318,8 +363,17 @@ export default function AdminCourseDetailPage() {
                           </span>
                         )}
                       </span>
-                      <span className="shrink-0 text-xs capitalize text-slate-400">
-                        {lesson.type} · {lesson.duration}
+                      <span className="flex shrink-0 items-center gap-3">
+                        <span className="text-xs capitalize text-slate-400">
+                          {lesson.type} · {lesson.duration}
+                        </span>
+                        <button
+                          onClick={() => openEditLesson(module.id, lesson)}
+                          className="text-slate-400 hover:text-slate-700"
+                          aria-label="Edit lesson"
+                        >
+                          <Pencil size={13} />
+                        </button>
                       </span>
                     </div>
                   ))
@@ -513,8 +567,8 @@ export default function AdminCourseDetailPage() {
         </DetailModal>
       )}
 
-      {addingModule && (
-        <DetailModal title="Add Module" onClose={() => setAddingModule(false)}>
+      {(addingModule || editingModule) && (
+        <DetailModal title={editingModule ? "Edit Module" : "Add Module"} onClose={closeModuleModal}>
           <div className="flex flex-col gap-4">
             <div>
               <label className="mb-1.5 block text-sm font-medium text-slate-800">Title</label>
@@ -536,7 +590,7 @@ export default function AdminCourseDetailPage() {
             </div>
             <div className="flex justify-end gap-3 border-t border-slate-100 pt-4">
               <button
-                onClick={() => setAddingModule(false)}
+                onClick={closeModuleModal}
                 className="rounded-xl border border-slate-200 px-5 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
               >
                 Cancel
@@ -546,15 +600,15 @@ export default function AdminCourseDetailPage() {
                 disabled={!moduleTitle.trim()}
                 className="rounded-xl bg-[#12294f] px-5 py-2.5 text-sm font-medium text-white hover:bg-[#0d1f3d] disabled:cursor-not-allowed disabled:opacity-40"
               >
-                Add Module
+                {editingModule ? "Save Module" : "Add Module"}
               </button>
             </div>
           </div>
         </DetailModal>
       )}
 
-      {addingLessonTo && (
-        <DetailModal title="Add Lesson" onClose={() => setAddingLessonTo(null)}>
+      {(addingLessonTo || editingLesson) && (
+        <DetailModal title={editingLesson ? "Edit Lesson" : "Add Lesson"} onClose={closeLessonModal}>
           <div className="flex flex-col gap-4">
             <div>
               <label className="mb-1.5 block text-sm font-medium text-slate-800">Title</label>
@@ -580,8 +634,12 @@ export default function AdminCourseDetailPage() {
                 <select
                   value={lessonType}
                   onChange={(e) => {
-                    setLessonType(e.target.value as LessonType);
+                    const next = e.target.value as LessonType;
+                    setLessonType(next);
                     setLessonResource(null); // resource is type-specific; clear on type change
+                    // Video duration is auto-detected from the file, not typed.
+                    if (next === "video") setLessonDuration("");
+                    else if (!lessonDuration.trim()) setLessonDuration("20m");
                   }}
                   className="w-full rounded-xl border border-slate-200 px-4 py-2.5 text-sm capitalize text-slate-700 outline-none focus:border-slate-400"
                 >
@@ -597,44 +655,24 @@ export default function AdminCourseDetailPage() {
                 <input
                   value={lessonDuration}
                   onChange={(e) => setLessonDuration(e.target.value)}
-                  placeholder="20m"
-                  className="w-full rounded-xl border border-slate-200 px-4 py-2.5 text-sm text-slate-700 outline-none focus:border-slate-400"
+                  readOnly={lessonType === "video"}
+                  placeholder={lessonType === "video" ? "Auto-detected from video" : "20m"}
+                  className={`w-full rounded-xl border border-slate-200 px-4 py-2.5 text-sm outline-none focus:border-slate-400 ${
+                    lessonType === "video" ? "cursor-not-allowed bg-slate-50 text-slate-400" : "text-slate-700"
+                  }`}
                 />
+                {lessonType === "video" && (
+                  <p className="mt-1.5 text-xs text-slate-400">Read automatically from the uploaded video.</p>
+                )}
               </div>
             </div>
-            <div>
-              <label className="mb-1.5 block text-sm font-medium text-slate-800">
-                {RESOURCE_CONFIG[lessonType].label}
-              </label>
-              <input
-                ref={fileInputRef}
-                type="file"
-                accept={RESOURCE_CONFIG[lessonType].accept}
-                onChange={onResourcePicked}
-                className="hidden"
-              />
-              {lessonResource ? (
-                <div className="flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-4 py-2.5">
-                  <Paperclip size={14} className="shrink-0 text-slate-400" />
-                  <span className="flex-1 truncate text-sm text-slate-700">{lessonResource.name}</span>
-                  <button
-                    onClick={() => setLessonResource(null)}
-                    className="flex h-6 w-6 items-center justify-center rounded-lg text-slate-400 hover:bg-slate-200 hover:text-rose-500"
-                  >
-                    <X size={14} />
-                  </button>
-                </div>
-              ) : (
-                <button
-                  onClick={() => fileInputRef.current?.click()}
-                  className="flex w-full items-center justify-center gap-2 rounded-xl border border-dashed border-slate-300 px-4 py-3 text-sm font-medium text-slate-500 hover:border-slate-400 hover:bg-slate-50"
-                >
-                  <Upload size={15} />
-                  {RESOURCE_CONFIG[lessonType].label}
-                </button>
-              )}
-              <p className="mt-1.5 text-xs text-slate-400">{RESOURCE_CONFIG[lessonType].hint}</p>
-            </div>
+            <LessonResourceInput
+              key={lessonType}
+              type={lessonType}
+              value={lessonResource}
+              onChange={setLessonResource}
+              onDurationDetected={setLessonDuration}
+            />
 
             <div>
               <label className="mb-1.5 block text-sm font-medium text-slate-800">Learning Outcomes</label>
@@ -657,7 +695,7 @@ export default function AdminCourseDetailPage() {
             </div>
             <div className="flex justify-end gap-3 border-t border-slate-100 pt-4">
               <button
-                onClick={() => setAddingLessonTo(null)}
+                onClick={closeLessonModal}
                 className="rounded-xl border border-slate-200 px-5 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
               >
                 Cancel
@@ -667,7 +705,7 @@ export default function AdminCourseDetailPage() {
                 disabled={!lessonTitle.trim()}
                 className="rounded-xl bg-[#12294f] px-5 py-2.5 text-sm font-medium text-white hover:bg-[#0d1f3d] disabled:cursor-not-allowed disabled:opacity-40"
               >
-                Add Lesson
+                {editingLesson ? "Save Lesson" : "Add Lesson"}
               </button>
             </div>
           </div>

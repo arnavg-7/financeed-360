@@ -1,9 +1,11 @@
 import { useState } from "react";
 import { useParams, useNavigate, Navigate, Link } from "react-router-dom";
-import { CheckCircle2, ArrowRight, Paperclip, Download, Play, Radio, MousePointerClick } from "lucide-react";
+import { CheckCircle2, ArrowRight, Paperclip, Download, Play, Radio, MousePointerClick, Link as LinkIcon, ExternalLink, FileText } from "lucide-react";
 import Logo from "../components/Logo";
 import LearningJourneyStepper, { type StepperSelection } from "../components/LearningJourneyStepper";
 import AssignmentCard from "../components/AssignmentCard";
+import VideoPlayerModal from "../components/VideoPlayerModal";
+import PdfViewerModal from "../components/PdfViewerModal";
 import { getCourseById } from "../data/courses";
 import { type LearningPlan, type Lesson } from "../data/learning";
 import { maxAttemptsFor } from "../data/gradingPolicy";
@@ -11,6 +13,9 @@ import { lessonTypeIcon, lessonTypeLabel, lessonCompleteLabel } from "../lib/les
 import { useLearningProgress } from "../context/LearningProgressContext";
 import { useCourseContent } from "../context/CourseContentContext";
 import { useAdminSettings } from "../context/AdminSettingsContext";
+
+/** Placeholder video used for the in-platform player until lessons carry their own links. */
+const SAMPLE_VIDEO_ID = "aqz-KE-bpKQ";
 
 function findDefaultSelection(
   plan: LearningPlan | undefined,
@@ -178,6 +183,7 @@ function LessonView({
   const lesson = module.lessons.find((l) => l.id === lessonId)!;
   const isDone = completed.has(lesson.id);
   const Icon = lessonTypeIcon[lesson.type];
+  const [openContent, setOpenContent] = useState<"video" | "pdf" | null>(null);
 
   function goToNext() {
     const allLessons = plan.modules.flatMap((m) => m.lessons.map((l) => ({ moduleId: m.id, lesson: l })));
@@ -204,23 +210,44 @@ function LessonView({
         </div>
       </div>
 
-      <LessonStage lesson={lesson} />
+      <LessonStage
+        lesson={lesson}
+        onPlayVideo={() => setOpenContent("video")}
+        onOpenPdf={() => setOpenContent("pdf")}
+      />
 
       <p className="mt-5 text-sm leading-relaxed text-slate-600">{lesson.summary}</p>
 
       {lesson.resource && (
         <div className="mt-5 flex items-center gap-3 rounded-xl border border-slate-100 bg-slate-50 p-4">
           <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-white text-slate-500">
-            <Paperclip size={16} />
+            {lesson.resource.url ? <LinkIcon size={16} /> : <Paperclip size={16} />}
           </span>
           <div className="min-w-0 flex-1">
-            <p className="text-xs font-medium uppercase tracking-wide text-slate-400">Lesson resource</p>
+            <p className="text-xs font-medium uppercase tracking-wide text-slate-400">
+              {lesson.resource.url ? "Lesson link" : "Lesson resource"}
+            </p>
             <p className="truncate text-sm font-medium text-slate-700">{lesson.resource.name}</p>
           </div>
-          <button className="flex shrink-0 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-600 hover:bg-slate-50">
-            <Download size={13} />
-            Download
-          </button>
+          {lesson.resource.url ? (
+            <a
+              href={lesson.resource.url}
+              target="_blank"
+              rel="noreferrer"
+              className="flex shrink-0 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-600 hover:bg-slate-50"
+            >
+              <ExternalLink size={13} />
+              Open
+            </a>
+          ) : (
+            <button
+              onClick={() => setOpenContent("pdf")}
+              className="flex shrink-0 items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-600 hover:bg-slate-50"
+            >
+              <Download size={13} />
+              Download
+            </button>
+          )}
         </div>
       )}
 
@@ -246,22 +273,51 @@ function LessonView({
           <ArrowRight size={16} />
         </button>
       </div>
+
+      {openContent === "video" && (
+        <VideoPlayerModal
+          title={lesson.title}
+          subtitle={`${lessonTypeLabel[lesson.type]} • ${lesson.duration}`}
+          videoId={SAMPLE_VIDEO_ID}
+          onClose={() => setOpenContent(null)}
+        />
+      )}
+      {openContent === "pdf" && (
+        <PdfViewerModal
+          title={lesson.title}
+          intro={lesson.summary}
+          meta={module.title}
+          onClose={() => setOpenContent(null)}
+        />
+      )}
     </div>
   );
 }
 
 /** Format-adaptive "stage" — the consumption surface that changes with the lesson content type. */
-function LessonStage({ lesson }: { lesson: Lesson }) {
+function LessonStage({
+  lesson,
+  onPlayVideo,
+  onOpenPdf,
+}: {
+  lesson: Lesson;
+  onPlayVideo: () => void;
+  onOpenPdf: () => void;
+}) {
   if (lesson.type === "video") {
     return (
-      <div className="mt-5 flex aspect-video w-full items-center justify-center rounded-xl bg-slate-900">
-        <div className="flex flex-col items-center gap-2 text-slate-300">
-          <span className="flex h-14 w-14 items-center justify-center rounded-full bg-white/10">
-            <Play size={26} className="ml-0.5 text-white" fill="currentColor" />
+      <button
+        onClick={onPlayVideo}
+        className="group relative mt-5 flex aspect-video w-full items-center justify-center overflow-hidden rounded-xl bg-slate-900"
+      >
+        <div className="absolute inset-0 bg-gradient-to-br from-slate-800 to-slate-950 opacity-90" />
+        <div className="relative flex flex-col items-center gap-3 text-slate-300">
+          <span className="flex h-16 w-16 items-center justify-center rounded-full bg-white/10 ring-1 ring-white/20 transition-transform group-hover:scale-110 group-hover:bg-white/20">
+            <Play size={28} className="ml-1 text-white" fill="currentColor" />
           </span>
-          <span className="text-xs font-medium uppercase tracking-wide">{lesson.duration} video</span>
+          <span className="text-xs font-medium uppercase tracking-wide">Play video • {lesson.duration}</span>
         </div>
-      </div>
+      </button>
     );
   }
 
@@ -282,7 +338,10 @@ function LessonStage({ lesson }: { lesson: Lesson }) {
             <p className="font-medium text-slate-700">Dr. Sarah Mitchell</p>
           </div>
         </div>
-        <button className="mt-4 flex items-center gap-2 rounded-xl bg-rose-600 px-5 py-2.5 text-sm font-medium text-white hover:bg-rose-700">
+        <button
+          onClick={onPlayVideo}
+          className="mt-4 flex items-center gap-2 rounded-xl bg-rose-600 px-5 py-2.5 text-sm font-medium text-white hover:bg-rose-700"
+        >
           <Radio size={15} />
           Join session
         </button>
@@ -297,22 +356,37 @@ function LessonStage({ lesson }: { lesson: Lesson }) {
           <MousePointerClick size={22} />
         </span>
         <p className="text-sm font-medium text-slate-700">Hands-on interactive activity</p>
-        <button className="rounded-xl bg-violet-600 px-5 py-2.5 text-sm font-medium text-white hover:bg-violet-700">
+        <button
+          onClick={onOpenPdf}
+          className="rounded-xl bg-violet-600 px-5 py-2.5 text-sm font-medium text-white hover:bg-violet-700"
+        >
           Launch activity
         </button>
       </div>
     );
   }
 
-  // reading
+  // reading — a clickable document/notes card that opens the PDF viewer
   return (
-    <div className="mt-5 rounded-xl border border-slate-100 bg-slate-50 p-5">
-      <p className="text-xs font-medium uppercase tracking-wide text-slate-400">Reading material</p>
-      <div className="mt-2 space-y-2">
-        <div className="h-2.5 w-full rounded bg-slate-200" />
-        <div className="h-2.5 w-11/12 rounded bg-slate-200" />
-        <div className="h-2.5 w-4/5 rounded bg-slate-200" />
+    <button
+      onClick={onOpenPdf}
+      className="group mt-5 flex w-full items-center gap-4 rounded-xl border border-slate-100 bg-slate-50 p-5 text-left transition-colors hover:border-slate-200 hover:bg-slate-100/70"
+    >
+      <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl bg-white text-rose-500 shadow-sm">
+        <FileText size={24} />
+      </span>
+      <div className="min-w-0 flex-1">
+        <p className="text-xs font-medium uppercase tracking-wide text-slate-400">PDF · Reading material</p>
+        <p className="mt-0.5 truncate text-sm font-semibold text-slate-800">{lesson.title}</p>
+        <div className="mt-2.5 space-y-1.5">
+          <div className="h-2 w-full rounded bg-slate-200" />
+          <div className="h-2 w-4/5 rounded bg-slate-200" />
+        </div>
       </div>
-    </div>
+      <span className="flex shrink-0 items-center gap-1.5 rounded-lg bg-[#12294f] px-4 py-2.5 text-sm font-medium text-white transition-colors group-hover:bg-[#0d1f3d]">
+        Open PDF
+        <ArrowRight size={15} />
+      </span>
+    </button>
   );
 }
